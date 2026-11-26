@@ -11,24 +11,35 @@ module tb_ibex_rollback #(
   logic clk_i;
   logic rst_ni;
 
-  logic main_instr_req_i;
-  logic shadow_instr_req_i;
+  logic core_0_inst_req_i;
+  logic core_1_inst_req_i;
 
   logic [1:0] ext_rb_trig_i;
-  logic core_rb_trig_o;
+  logic core_0_rb_trig_o;
   logic [MismatchCounterLen-1:0] mismatch_counter_o;
 
-ibex_rollback DUT (
+ibex_rollback DUT_0 (
+  .clk_i(clk_i),
+  .rst_ni(rst_ni),
+  .inst_req_i(core_0_inst_req_i),
+  .core_1_inst_req_i(core_1_inst_req_i),
+
+  .core_0_rb_trig_o(core_0_rb_trig_o),
+  .ext_rb_trig_i(ext_rb_trig_i),
+  .mismatch_counter_o(mismatch_counter_o)
+);
+
+ibex_rollback DUT_1 (
   .clk_i(clk_i),
   .rst_ni(rst_ni),
 
   // Main Core Output Signals
-  .main_instr_req_i(main_instr_req_i),
+  .core_0_inst_req_i(core_0_inst_req_i),
 
   // Shadow Core Output Signals
-  .shadow_instr_req_i(shadow_instr_req_i),
+  .core_1_inst_req_i(core_1_inst_req_i),
 
-  .core_rb_trig_o(core_rb_trig_o),
+  .core_0_rb_trig_o(core_0_rb_trig_o),
   .ext_rb_trig_i(ext_rb_trig_i),
   .mismatch_counter_o(mismatch_counter_o)
 );
@@ -46,15 +57,15 @@ initial begin // execute the procedure only once !
     // Those are blocking assignements, they are done in this order.
     clk_i = 1'b0;
     rst_ni = 1'b1;
-    shadow_instr_req_i = 1'b0;
-    main_instr_req_i = 1'b0;
+    core_1_inst_req_i = 1'b0;
+    core_0_inst_req_i = 1'b0;
     ext_rb_trig_i = 'b0;
 
     # (CLK_CYCLE*2);
 
     // mismatching core signals
     // increment mismatch counter to trigger a core rollback
-    shadow_instr_req_i = 1'b1;
+    core_1_inst_req_i = 1'b1;
     # (CLK_CYCLE*12);
 
     // reset mismatch counter
@@ -64,7 +75,7 @@ initial begin // execute the procedure only once !
 
     // matching core signals, 
     // but now there is external rollback trigger
-    shadow_instr_req_i = 1'b0;
+    core_1_inst_req_i = 1'b0;
     ext_rb_trig_i[0] = 1'b1;
     # (CLK_CYCLE*4);
     

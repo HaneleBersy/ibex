@@ -1,5 +1,6 @@
 // Ibex rollback module
-// This module compares two sets of core outputs. In case of mismatch, both cores are rolled back
+// This module compares two sets of core outputs. There is no hierarchy between cores anymore.
+// In case of mismatch, both cores are rolled back
 // to execute again the instruction.
 
 module ibex_rollback 
@@ -8,23 +9,36 @@ module ibex_rollback
   parameter logic [MismatchCounterLen-1:0] MismatchCounterThreshold = '1
 )
 (
-  input  logic clk_i,
-  input  logic rst_ni,
+  input logic clk_i,
+  input logic rst_ni,
+
+  // Core's modus :
+  // b01 split mode : independant core
+  // b10 locked mode : main core, executes first
+  // b11 locking mode : shadow core, executes after
+  input logic [1:0] core_mode_i,
 
   // Core's EX output signals
-  input  logic main_instr_req_i,
+  input logic instr_req_i,
 
- // External core's EX output signals
-  input logic shadow_instr_req_i, 
+  // External core's EX output signals
+  input logic ext_instr_req_i, 
   
   // Rollback lines
-  input logic [1:0] ext_rb_trig_i, // rollback triggers from outside
+  input logic [1:0] ext_rb_trig_i, // rollback triggers from outside : either other core triggers rb or an external hw triggers rb
   output logic core_rb_trig_o, // internal rollback line
 
   // Log information
-  output logic [MismatchCounterLen-1:0] mismatch_counter_o
-
+  // TODO log also:
+  // - the erroneous instruction.
+  // - the core's identificator.
+  output logic [MismatchCounterLen-1:0] mismatch_cnt_o,
 );
+
+   // TODO add a Buffer. This Buffer can be used or bypassed.
+   // It depends if the core is the locked main or the locked shadow.
+   // Also if the core is split, then it does not need to use the buffer
+
 
     // Relevant Signals From Core Output
     typedef struct packed {
@@ -57,65 +71,65 @@ module ibex_rollback
     // cap_t                        rf_wcap_wb;
     } core_outputs_t;
 
-    core_outputs_t main_outputs, shadow_outputs;
+    core_outputs_t outputs, ext_outputs;
 
     // Assign Main Outputs
-    assign main_outputs.instr_req           = main_instr_req_i;
-    // assign main_outputs.instr_addr          = main_instr_addr_i;
-    // assign main_outputs.data_req            = main_data_req_i;
-    // assign main_outputs.data_we             = main_data_we_i;
-    // assign main_outputs.data_be             = main_data_be_i;
-    // assign main_outputs.data_addr           = main_data_addr_i;
-    // assign main_outputs.data_wdata          = main_data_wdata_i;
-    // assign main_outputs.data_tag            = main_data_tag_i;
-    // assign main_outputs.rf_raddr_a          = main_rf_raddr_a_i;
-    // assign main_outputs.rf_raddr_b          = main_rf_raddr_b_i;
-    // assign main_outputs.rf_waddr_wb         = main_rf_waddr_wb_i;
-    // assign main_outputs.rf_we_wb            = main_rf_we_wb_i;
-    // assign main_outputs.rf_wdata_wb         = main_rf_wdata_wb_i;
-    // assign main_outputs.ic_tag_req          = main_ic_tag_req_i;
-    // assign main_outputs.ic_tag_write        = main_ic_tag_write_i;
-    // assign main_outputs.ic_tag_addr         = main_ic_tag_addr_i;
-    // assign main_outputs.ic_tag_wdata        = main_ic_tag_wdata_i;
-    // assign main_outputs.ic_data_req         = main_ic_data_req_i;
-    // assign main_outputs.ic_data_write       = main_ic_data_write_i;
-    // assign main_outputs.ic_data_addr        = main_ic_data_addr_i;
-    // assign main_outputs.ic_data_wdata       = main_ic_data_wdata_i;
-    // assign main_outputs.ic_scr_key_req      = main_ic_scr_key_req_i;
-    // assign main_outputs.irq_pending         = main_irq_pending_i;
-    // assign main_outputs.crash_dump          = main_crash_dump_i;
-    // assign main_outputs.double_fault_seen   = main_double_fault_seen_i;
-    // assign main_outputs.core_busy           = main_core_busy_i;
-    // assign main_outputs.rf_wcap_wb          = main_rf_wcap_wb_i;
+    assign outputs.instr_req           = instr_req_i;
+    // assign outputs.instr_addr          = main_instr_addr_i;
+    // assign outputs.data_req            = main_data_req_i;
+    // assign outputs.data_we             = main_data_we_i;
+    // assign outputs.data_be             = main_data_be_i;
+    // assign outputs.data_addr           = main_data_addr_i;
+    // assign outputs.data_wdata          = main_data_wdata_i;
+    // assign outputs.data_tag            = main_data_tag_i;
+    // assign outputs.rf_raddr_a          = main_rf_raddr_a_i;
+    // assign outputs.rf_raddr_b          = main_rf_raddr_b_i;
+    // assign outputs.rf_waddr_wb         = main_rf_waddr_wb_i;
+    // assign outputs.rf_we_wb            = main_rf_we_wb_i;
+    // assign outputs.rf_wdata_wb         = main_rf_wdata_wb_i;
+    // assign outputs.ic_tag_req          = main_ic_tag_req_i;
+    // assign outputs.ic_tag_write        = main_ic_tag_write_i;
+    // assign outputs.ic_tag_addr         = main_ic_tag_addr_i;
+    // assign outputs.ic_tag_wdata        = main_ic_tag_wdata_i;
+    // assign outputs.ic_data_req         = main_ic_data_req_i;
+    // assign outputs.ic_data_write       = main_ic_data_write_i;
+    // assign outputs.ic_data_addr        = main_ic_data_addr_i;
+    // assign outputs.ic_data_wdata       = main_ic_data_wdata_i;
+    // assign outputs.ic_scr_key_req      = main_ic_scr_key_req_i;
+    // assign outputs.irq_pending         = main_irq_pending_i;
+    // assign outputs.crash_dump          = main_crash_dump_i;
+    // assign outputs.double_fault_seen   = main_double_fault_seen_i;
+    // assign outputs.core_busy           = main_core_busy_i;
+    // assign outputs.rf_wcap_wb          = main_rf_wcap_wb_i;
 
     // Assign Shadow Outputs
-    assign shadow_outputs.instr_req           = shadow_instr_req_i;
-    // assign shadow_outputs.instr_addr          = shadow_instr_addr_i;
-    // assign shadow_outputs.data_req            = shadow_data_req_i;
-    // assign shadow_outputs.data_we             = shadow_data_we_i;
-    // assign shadow_outputs.data_be             = shadow_data_be_i;
-    // assign shadow_outputs.data_addr           = shadow_data_addr_i;
-    // assign shadow_outputs.data_wdata          = shadow_data_wdata_i;
-    // assign shadow_outputs.data_tag            = shadow_data_tag_i;
-    // assign shadow_outputs.rf_raddr_a          = shadow_rf_raddr_a_i;
-    // assign shadow_outputs.rf_raddr_b          = shadow_rf_raddr_b_i;
-    // assign shadow_outputs.rf_waddr_wb         = shadow_rf_waddr_wb_i;
-    // assign shadow_outputs.rf_we_wb            = shadow_rf_we_wb_i;
-    // assign shadow_outputs.rf_wdata_wb         = shadow_rf_wdata_wb_i;
-    // assign shadow_outputs.ic_tag_req          = shadow_ic_tag_req_i;
-    // assign shadow_outputs.ic_tag_write        = shadow_ic_tag_write_i;
-    // assign shadow_outputs.ic_tag_addr         = shadow_ic_tag_addr_i;
-    // assign shadow_outputs.ic_tag_wdata        = shadow_ic_tag_wdata_i;
-    // assign shadow_outputs.ic_data_req         = shadow_ic_data_req_i;
-    // assign shadow_outputs.ic_data_write       = shadow_ic_data_write_i;
-    // assign shadow_outputs.ic_data_addr        = shadow_ic_data_addr_i;
-    // assign shadow_outputs.ic_data_wdata       = shadow_ic_data_wdata_i;
-    // assign shadow_outputs.ic_scr_key_req      = shadow_ic_scr_key_req_i;
-    // assign shadow_outputs.irq_pending         = shadow_irq_pending_i;
-    // assign shadow_outputs.crash_dump          = shadow_crash_dump_i;
-    // assign shadow_outputs.double_fault_seen   = shadow_double_fault_seen_i;
-    // assign shadow_outputs.core_busy           = shadow_core_busy_i;
-    // assign shadow_outputs.rf_wcap_wb          = shadow_rf_wcap_wb_i;
+    assign ext_outputs.instr_req           = ext_instr_req_i;
+    // assign ext_outputs.instr_addr          = shadow_instr_addr_i;
+    // assign ext_outputs.data_req            = shadow_data_req_i;
+    // assign ext_outputs.data_we             = shadow_data_we_i;
+    // assign ext_outputs.data_be             = shadow_data_be_i;
+    // assign ext_outputs.data_addr           = shadow_data_addr_i;
+    // assign ext_outputs.data_wdata          = shadow_data_wdata_i;
+    // assign ext_outputs.data_tag            = shadow_data_tag_i;
+    // assign ext_outputs.rf_raddr_a          = shadow_rf_raddr_a_i;
+    // assign ext_outputs.rf_raddr_b          = shadow_rf_raddr_b_i;
+    // assign ext_outputs.rf_waddr_wb         = shadow_rf_waddr_wb_i;
+    // assign ext_outputs.rf_we_wb            = shadow_rf_we_wb_i;
+    // assign ext_outputs.rf_wdata_wb         = shadow_rf_wdata_wb_i;
+    // assign ext_outputs.ic_tag_req          = shadow_ic_tag_req_i;
+    // assign ext_outputs.ic_tag_write        = shadow_ic_tag_write_i;
+    // assign ext_outputs.ic_tag_addr         = shadow_ic_tag_addr_i;
+    // assign ext_outputs.ic_tag_wdata        = shadow_ic_tag_wdata_i;
+    // assign ext_outputs.ic_data_req         = shadow_ic_data_req_i;
+    // assign ext_outputs.ic_data_write       = shadow_ic_data_write_i;
+    // assign ext_outputs.ic_data_addr        = shadow_ic_data_addr_i;
+    // assign ext_outputs.ic_data_wdata       = shadow_ic_data_wdata_i;
+    // assign ext_outputs.ic_scr_key_req      = shadow_ic_scr_key_req_i;
+    // assign ext_outputs.irq_pending         = shadow_irq_pending_i;
+    // assign ext_outputs.crash_dump          = shadow_crash_dump_i;
+    // assign ext_outputs.double_fault_seen   = shadow_double_fault_seen_i;
+    // assign ext_outputs.core_busy           = shadow_core_busy_i;
+    // assign ext_outputs.rf_wcap_wb          = shadow_rf_wcap_wb_i;
 
     // TODO : handle reset 
     // TODO : synchronous ?
@@ -129,7 +143,7 @@ module ibex_rollback
       if(!rst_ni)
         outputs_mismatch <= 1'b0;
       else
-        outputs_mismatch <= (main_outputs != shadow_outputs);
+        outputs_mismatch <= (outputs != ext_outputs);
     end
     
     /*
@@ -159,12 +173,12 @@ module ibex_rollback
     always_ff @(posedge clk_i or negedge rst_ni) begin
       if(!rst_ni) begin
         core_rb_trig_o <= 1'b0;
-        mismatch_counter_o <= 'b0;
+        mismatch_cnt_o <= 'b0;
       end
       else begin
         if(outputs_mismatch == 1'b1 || |ext_rb_trig_i == 1'b1) begin
           core_rb_trig_o <= 1'b1;
-          mismatch_counter_o <= mismatch_counter_local;
+          mismatch_cnt_o <= mismatch_counter_local;
         end
         else begin
          core_rb_trig_o <= 1'b0;

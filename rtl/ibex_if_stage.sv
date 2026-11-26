@@ -131,7 +131,11 @@ module ibex_if_stage import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   // misc signals
   output logic                        pc_mismatch_alert_o,
   output logic                        if_busy_o,                // IF stage is busy fetching instr
-  input  decoded_cap_t                pcc_cap_i
+  input  decoded_cap_t                pcc_cap_i,
+
+  // rollback line
+  input logic core_rb_trig_i
+  
 );
 
   logic              instr_valid_id_d, instr_valid_id_q;
