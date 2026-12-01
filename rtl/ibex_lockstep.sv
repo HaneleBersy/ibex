@@ -624,7 +624,7 @@ module ibex_lockstep import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     .core_busy_o            (shadow_outputs_d.core_busy),
 
     // CUSTOM
-    .core_rb_trig_i()
+    // .core_rb_trig_i()
   );
 
   // Compare the register file read addresses and write port of the shadow core against the ones of

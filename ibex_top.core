@@ -27,7 +27,7 @@ filesets:
       - rtl/ibex_register_file_fpga.sv # FPGA
       - rtl/ibex_register_file_latch.sv # ASIC
       - rtl/ibex_trvk.sv
-      - rtl/ibex_lockstep.sv
+      # - rtl/ibex_lockstep.sv # Mute the lockstep
       - rtl/ibex_top.sv
     file_type: systemVerilogSource
 
