@@ -284,6 +284,9 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
   logic         cdbg_ctrl_en;
   decoded_cap_t pcc_cap_q, pcc_cap_d;
 
+  // Unprivileged custom read/write CSRs
+  lockstep_t lockstep;
+
   // CSRs for recoverable NMIs
   // NOTE: these CSRS are nonstandard, see https://github.com/riscv/riscv-isa-manual/issues/261
   status_stk_t mstack_q, mstack_d;
@@ -561,6 +564,10 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
         csr_rdata_int = dscratch1_q;
         dbg_csr       = 1'b1;
       end
+      // unprivileged custom read/write
+      CSR_LOCKSTEP: begin
+        csr_rdata_int = lockstep;
+      end
 
       // machine counter/timers
       CSR_MCOUNTINHIBIT: csr_rdata_int = mcountinhibit;
@@ -837,6 +844,11 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
 
         CSR_DSCRATCH0: dscratch0_en = 1'b1;
         CSR_DSCRATCH1: dscratch1_en = 1'b1;
+        
+        // unprivileged custom read/write
+        CSR_LOCKSTEP: begin
+          lockstep = csr_wdata_int;
+        end
 
         // machine counter/timers
         // SEC_CM: MCOUNTEREN_WRITABLE.CTRL.MUBI

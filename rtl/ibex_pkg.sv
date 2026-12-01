@@ -312,6 +312,15 @@ package ibex_pkg;
                           // one interrupt is reserved for NMI (not visible through mip/mie)
   } irqs_t;
 
+  // lockstep register
+  typedef struct packed {
+    logic [23:0] undef; 
+    logic [2:0] mismatch_cnt; // max nb of mismatch before rolling back
+    logic rb_en; // 1: rollback enabled, 0: rollback disabled
+    logic [2:0] lockstep_delay; // delay in clock cycles between main and shadow
+    logic [1:0] core_mode; // 00/11 : split, 01: main, 10: shadow
+  } lockstep_t;
+
   typedef struct packed {
     logic       irq_int;
     logic       irq_ext;
