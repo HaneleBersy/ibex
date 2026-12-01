@@ -187,8 +187,11 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   output logic                         alert_minor_o,
   output logic                         alert_major_internal_o,
   output logic                         alert_major_bus_o,
-  output ibex_mubi_t                   core_busy_o
-);
+  output ibex_mubi_t                   core_busy_o,
+
+  // CUSTOM
+  input logic core_rb_trig_i
+  );
 
   localparam int unsigned PMPNumChan    = 3;
   // SEC_CM: CORE.DATA_REG_SW.SCA
@@ -485,6 +488,10 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   logic          csr_mshwm_set;
   logic [31:0]   csr_mshwm_new;
 
+  // CUSTOM
+  logic [31:0] csr_lockstep;
+
+
   //////////////////////
   // Clock management //
   //////////////////////
@@ -624,7 +631,11 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
 
     .pc_mismatch_alert_o(pc_mismatch_alert),
     .if_busy_o          (if_busy),
-    .pcc_cap_i          (pcc_cap_r)
+    .pcc_cap_i          (pcc_cap_r),
+
+    // CUSTOM
+    .core_rb_trig_i(core_rb_trig_i),
+    .csr_lockstep_i(csr_lockstep) 
   );
 
   // Core is waiting for the ISide when ID/EX stage is ready for a new instruction but none are
@@ -1571,7 +1582,10 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     .pcc_cap_i                (pcc_cap_w),
     .pcc_cap_o                (pcc_cap_r),
     .csr_dbg_tclr_fault_o     (csr_dbg_tclr_fault),
-    .cheriot_fatal_err_o      (cheriot_fatal_err)
+    .cheriot_fatal_err_o      (cheriot_fatal_err),
+    
+    // CUSTOM
+    .csr_lockstep_o(csr_lockstep)
   );
 
   // These assertions are in top-level as instr_valid_id required as the enable term

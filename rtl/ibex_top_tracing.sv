@@ -132,7 +132,10 @@ module ibex_top_tracing import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
 
   // Shadow core instruction interface outputs
   output logic                                                        instr_req_shadow_o,
-  output logic [31:0]                                                 instr_addr_shadow_o
+  output logic [31:0]                                                 instr_addr_shadow_o,
+
+  // CUSTOM
+  input logic core_rb_trig_i
 );
 
   // ibex_tracer relies on the signals from the RISC-V Formal Interface
@@ -376,7 +379,10 @@ module ibex_top_tracing import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     .data_wdata_intg_shadow_o,
 
     .instr_req_shadow_o,
-    .instr_addr_shadow_o
+    .instr_addr_shadow_o,
+
+    // CUSTOM
+    .core_rb_trig_i(core_rb_trig_i)
   );
 
 `ifdef RVFI

@@ -314,7 +314,10 @@ module ibex_simple_system (
       .instr_req_shadow_o        (),
       .instr_addr_shadow_o       (),
 
-      .cheriot_enable_i          (ibex_pkg::IbexMuBiOff)
+      .cheriot_enable_i          (ibex_pkg::IbexMuBiOff),
+
+      // CUSTOM
+      .core_rb_trig_i()
     );
 
   // SRAM block for instruction and data storage

@@ -314,7 +314,7 @@ package ibex_pkg;
 
   // lockstep register
   typedef struct packed {
-    logic [23:0] undef; 
+    logic [22:0] undef; 
     logic [2:0] mismatch_cnt; // max nb of mismatch before rolling back
     logic rb_en; // 1: rollback enabled, 0: rollback disabled
     logic [2:0] lockstep_delay; // delay in clock cycles between main and shadow

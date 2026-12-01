@@ -33,7 +33,8 @@ module ibex_if_stage import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   parameter bit          BranchPredictor      = 1'b0,
   parameter bit          MemECC               = 1'b0,
   parameter int unsigned MemDataWidth         = MemECC ? 32 + 7 : 32,
-  parameter bit          RV32E                = 1'b0
+  parameter bit          RV32E                = 1'b0,
+  parameter int unsigned LockstepOffset = 2
 ) (
   input  logic                         clk_i,
   input  logic                         rst_ni,
@@ -44,8 +45,8 @@ module ibex_if_stage import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   input  logic                         debug_mode_i,
 
   // instruction cache interface
-  output logic                        instr_req_o,
-  output logic [31:0]                 instr_addr_o,
+  output logic                        instr_req_o, 
+  output logic [31:0]                 instr_addr_o, 
   input  logic                        instr_gnt_i,
   input  logic                        instr_rvalid_i,
   input  logic [MemDataWidth-1:0]     instr_rdata_i,
@@ -133,15 +134,41 @@ module ibex_if_stage import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   output logic                        if_busy_o,                // IF stage is busy fetching instr
   input  decoded_cap_t                pcc_cap_i,
 
-  // rollback line
-  input logic core_rb_trig_i
-  
+  // CUSTOM: rollback line
+  input logic core_rb_trig_i,
+  input logic[31:0] csr_lockstep_i // lockstep & rollback ctr  
 );
 
   logic              instr_valid_id_d, instr_valid_id_q;
   logic              instr_new_id_d, instr_new_id_q;
 
   logic              instr_err, instr_intg_err;
+
+  // TODO delayed instruction fetch signals.
+  // These signals are delayed in a buffer, if lockstep is configured as shadow
+  logic instr_req_temp;
+  assign instr_req_o = instr_req_temp; 
+  logic [31:0] instr_addr_temp;
+  assign instr_addr_o = instr_addr_temp; 
+
+  // // TODO delay instruction fetch output signals
+  // always_ff @(posedge clk_i or negedge rst_ni) begin
+  //   if (!rst_ni) begin
+  //     instr_req_temp <= 1'b0;
+  //     instr_addr_temp <= 31'b0;
+  //   end
+  //  else begin
+  //     for (int unsigned i = 0; i < LockstepOffset - 1; i++) begin
+  //       shadow_inputs_q[i]     <= shadow_inputs_q[i+1];
+  //       shadow_tag_rdata_q[i]  <= shadow_tag_rdata_q[i+1];
+  //       shadow_data_rdata_q[i] <= shadow_data_rdata_q[i+1];
+  //     end
+  //     shadow_inputs_q[LockstepOffset-1]     <= shadow_inputs_in;
+  //     shadow_tag_rdata_q[LockstepOffset-1]  <= ic_tag_rdata_i;
+  //     shadow_data_rdata_q[LockstepOffset-1] <= ic_data_rdata_i;
+  //   end
+  // end
+
 
   // prefetch buffer related signals
   logic              prefetch_busy;
@@ -300,6 +327,27 @@ module ibex_if_stage import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   // cancels any predicted branch so overall branch_req must be low.
   `ASSERT(NoMispredBranch, nt_branch_mispredict_i |-> ~branch_req)
 
+  // TODO Delay the fetching signals if the core is configured
+  // as a shadow-core.
+//   always_ff @(posedge clk_i or negedge rst_ni) begin
+//   if (!rst_ni) begin
+//     for (int unsigned i = 0; i < LockstepOffset; i++) begin
+//       shadow_inputs_q[i]     <= delayed_inputs_t'('0);
+//       shadow_tag_rdata_q[i]  <= '{default: 0};
+//       shadow_data_rdata_q[i] <= '{default: 0};
+//     end
+//   end else begin
+//     for (int unsigned i = 0; i < LockstepOffset - 1; i++) begin
+//       shadow_inputs_q[i]     <= shadow_inputs_q[i+1];
+//       shadow_tag_rdata_q[i]  <= shadow_tag_rdata_q[i+1];
+//       shadow_data_rdata_q[i] <= shadow_data_rdata_q[i+1];
+//     end
+//     shadow_inputs_q[LockstepOffset-1]     <= shadow_inputs_in;
+//     shadow_tag_rdata_q[LockstepOffset-1]  <= ic_tag_rdata_i;
+//     shadow_data_rdata_q[LockstepOffset-1] <= ic_data_rdata_i;
+//   end
+// end  
+
   if (ICache) begin : gen_icache
     // Full I-Cache option
     ibex_icache #(
@@ -325,8 +373,8 @@ module ibex_if_stage import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
         .err_o               ( fetch_err                  ),
         .err_plus2_o         ( fetch_err_plus2            ),
 
-        .instr_req_o         ( instr_req_o                ),
-        .instr_addr_o        ( instr_addr_o               ),
+        .instr_req_o         ( instr_req_temp             ),
+        .instr_addr_o        ( instr_addr_temp            ),
         .instr_gnt_i         ( instr_gnt_i                ),
         .instr_rvalid_i      ( instr_rvalid_i             ),
         .instr_rdata_i       ( instr_rdata_i[31:0]        ),
@@ -372,8 +420,8 @@ module ibex_if_stage import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
 
         .cheriot_force_uc_i  ( cheriot_force_uc           ),
 
-        .instr_req_o         ( instr_req_o                ),
-        .instr_addr_o        ( instr_addr_o               ),
+        .instr_req_o         ( instr_req_temp                ),
+        .instr_addr_o        ( instr_addr_temp               ),
         .instr_gnt_i         ( instr_gnt_i                ),
         .instr_rvalid_i      ( instr_rvalid_i             ),
         .instr_rdata_i       ( instr_rdata_i[31:0]        ),
@@ -985,6 +1033,7 @@ module ibex_if_stage import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
         PC_DRET},
       pc_set_i)
   end
+ 
 
   // Boot address must be aligned to 256 bytes.
   `ASSERT(IbexBootAddrUnaligned, boot_addr_i[7:0] == 8'h00)

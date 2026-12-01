@@ -156,7 +156,10 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
   output decoded_cap_t         pcc_cap_o,
 
   output logic                 csr_dbg_tclr_fault_o,
-  output logic                 cheriot_fatal_err_o
+  output logic                 cheriot_fatal_err_o,
+
+  // CUSTOM
+  output lockstep_t csr_lockstep_o
 );
 
   // Is a PMP config a locked one that allows M-mode execution when MSECCFG.MML is set (either
@@ -284,9 +287,11 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
   logic         cdbg_ctrl_en;
   decoded_cap_t pcc_cap_q, pcc_cap_d;
 
+  // CUSTOM
   // Unprivileged custom read/write CSRs
   lockstep_t lockstep;
-
+  assign csr_lockstep_o = lockstep;
+  
   // CSRs for recoverable NMIs
   // NOTE: these CSRS are nonstandard, see https://github.com/riscv/riscv-isa-manual/issues/261
   status_stk_t mstack_q, mstack_d;

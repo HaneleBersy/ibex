@@ -36,7 +36,7 @@ module ibex_top import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   parameter bit                     BranchPredictor              = 1'b0,
   parameter bit                     DbgTriggerEn                 = 1'b0,
   parameter int unsigned            DbgHwBreakNum                = 1,
-  parameter bit                     SecureIbex                   = 1'b1,
+  parameter bit                     SecureIbex                   = 1'b0,
   parameter int unsigned            LockstepOffset               = 1,
   parameter bit                     MemECC                       = SecureIbex,
   parameter int unsigned            MemDataWidth                 = MemECC ? 32 + 7 : 32,
@@ -206,7 +206,10 @@ module ibex_top import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
 
   // Shadow core instruction interface outputs
   output logic                                                        instr_req_shadow_o,
-  output logic [31:0]                                                 instr_addr_shadow_o
+  output logic [31:0]                                                 instr_addr_shadow_o,
+
+  // CUSTOM
+  input logic core_rb_trig_i
 );
 
   localparam bit          Lockstep              = SecureIbex;
@@ -523,7 +526,10 @@ module ibex_top import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     .alert_minor_o         (core_alert_minor),
     .alert_major_internal_o(core_alert_major_internal),
     .alert_major_bus_o     (core_alert_major_bus),
-    .core_busy_o           (core_busy_d)
+    .core_busy_o           (core_busy_d),
+
+    // CUSTOM
+    .core_rb_trig_i(core_rb_trig_i)
   );
 
   /////////////////////////////////
