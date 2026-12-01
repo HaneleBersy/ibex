@@ -598,6 +598,9 @@ package ibex_pkg;
     CSR_MSHWM          = 12'hBC1,
     CSR_MSHWMB         = 12'hBC2,
     CSR_CDBG_CTRL      = 12'hBC4,
+    // Unprivileged Custom read/write
+    CSR_LOCKSTEP       = 12'h800, // custom read/write registers for rollback 
+
     // Unprivileged Counter/Timers (readable from U-mode subject to mcounteren)
     CSR_CYCLE          = 12'hC00,
     CSR_INSTRET        = 12'hC02,
