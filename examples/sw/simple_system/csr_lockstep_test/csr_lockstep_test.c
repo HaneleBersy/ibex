@@ -9,11 +9,12 @@
  */
 int main(int argc, char **argv) {
   
-  // Load csr lockstep value to t0
-  asm("li t0, 0xAAAA");
-
-  // Write t0 to csr lockstep 
+  // Set core to slave mode
+  // Set lockstep delay to 111
+  asm("li t0, 0xE");
   asm("csrw 0x800,t0");
+  
+  // Read reg
   asm("csrr t1,0x800");
 
   return 0;

@@ -489,7 +489,7 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   logic [31:0]   csr_mshwm_new;
 
   // CUSTOM
-  logic [31:0] csr_lockstep;
+  lockstep_t csr_lockstep;
 
 
   //////////////////////

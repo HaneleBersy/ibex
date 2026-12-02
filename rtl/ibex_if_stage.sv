@@ -134,9 +134,10 @@ module ibex_if_stage import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   output logic                        if_busy_o,                // IF stage is busy fetching instr
   input  decoded_cap_t                pcc_cap_i,
 
-  // CUSTOM: rollback line
-  input logic core_rb_trig_i,
-  input logic[31:0] csr_lockstep_i // lockstep & rollback ctr  
+  // CUSTOM
+  // lockstep/rollback lines
+  input logic core_rb_trig_i, // core rollback trigger
+  input lockstep_t csr_lockstep_i // lockstep CSR
 );
 
   logic              instr_valid_id_d, instr_valid_id_q;
@@ -144,14 +145,118 @@ module ibex_if_stage import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
 
   logic              instr_err, instr_intg_err;
 
-  // TODO delayed instruction fetch signals.
-  // These signals are delayed in a buffer, if lockstep is configured as shadow
-  logic instr_req_temp;
-  assign instr_req_o = instr_req_temp; 
+  // delayed instruction fetch signals.
+  // These signals are delayed in a buffer, if lockstep is configured as shadow.
   logic [31:0] instr_addr_temp;
-  assign instr_addr_o = instr_addr_temp; 
+  // assign instr_addr_o = instr_addr_temp; 
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      instr_addr_o <= 'b0;
+    end
+    else begin
+        instr_addr_o <= instr_addr_temp;
+    end
+  end
+  
+  // CUSTOM
+  // Before fetching assert the slave_mode line.
+  // If the csr_lockstep has core_mode = 0b10, then the core is a slave !
+  // logic slave_mode;
+  // always_ff @(posedge clk_i or negedge rst_ni) begin
+  //   if (!rst_ni) begin
+  //     slave_mode <= '0;
+  //   end
+  //   else begin
+  //     if(csr_lockstep_i.core_mode == 2'b10) begin
+  //       slave_mode <= '1;
+  //     end
+  //     else begin
+  //       slave_mode <= '0;
+  //     end 
+  //   end
+  // end
 
-  // // TODO delay instruction fetch output signals
+  // CUSTOM
+  // If slave_mode is asserted, then the instruction-fetching is delayed by 
+  // the lockstep_delay specified in lockstep CSR. For this, a counter starts as soon as there is 
+  // a rising edge on instr_req_temp.
+  logic instr_req_temp;
+  logic instr_gnt_i_temp;
+  logic instr_rvalid_i_temp;
+  logic [MemDataWidth-1:0] instr_rdata_i_temp;
+  logic instr_bus_err_i_temp;
+  logic instr_intg_err_o_temp;
+
+  // ICache RAM
+  // logic counter_enabled;
+  // assign instr_req_o = instr_req_temp;
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      instr_req_o <= 1'b1;
+      instr_addr_o <= 'b0;
+      instr_intg_err_o <= 'b0;
+    end
+    else begin
+        instr_addr_o <= instr_addr_temp;
+        instr_req_o <= instr_req_temp;
+        instr_gnt_i_temp <= instr_gnt_i;
+        instr_rvalid_i_temp <= instr_rvalid_i;
+        instr_rdata_i_temp <= instr_rdata_i;
+        instr_bus_err_i_temp <= instr_bus_err_i;
+        instr_intg_err_o <= instr_intg_err_o_temp;
+    end
+  end
+
+  // always_ff @(posedge clk_i or negedge rst_ni) begin
+  //   if (!rst_ni) begin
+  //     counter_enabled <= '0;
+  //   end
+  //   else begin
+  //     if(instr_req_temp == 1'b0) begin // instr_req_temp is active low
+  //       counter_enabled <= '1;
+  //     end
+  //     else begin
+  //       counter_enabled <= '0;
+  //     end 
+  //   end
+  // end
+
+  // CUSTOM
+  // This counter counts up to lockstep delay and then i 
+  // logic [2:0] lockstep_delay_counter;
+  // always_ff @(posedge clk_i or negedge rst_ni) begin
+  //   if (!rst_ni) begin
+  //     lockstep_delay_counter <= '0;
+  //     instr_req_o <= '0;
+  //   end
+  //   else begin
+  //     if(counter_enabled == '1) begin
+  //       if(lockstep_delay_counter == csr_lockstep_i.lockstep_delay) begin
+  //         lockstep_delay_counter <= '0;
+  //         instr_req_o <= '1; // assert instr_req_o for one clock-cycle
+  //       end
+  //       else begin
+  //         lockstep_delay_counter <= lockstep_delay_counter + 1;
+  //         instr_req_o <= '0;
+  //       end 
+  //     end
+  //     else begin
+  //       lockstep_delay_counter <= '0;
+  //       instr_req_o <= '0;
+  //     end
+  //   end
+  // end
+
+  // CUSTOM
+  // Once the counter has reached the lockstep delay
+  // 
+
+  // If the CSR register has been modified, the IF will update the datapath signals.
+  // Each instruction is connected to a datapath. It is not possible to change datapath
+  // of the instruction AFTER it has been fetched.
+  // CUSTOM
+  // ONLY if the core is slave, the IF output signals are delayed.
+  // All information is read 
   // always_ff @(posedge clk_i or negedge rst_ni) begin
   //   if (!rst_ni) begin
   //     instr_req_temp <= 1'b0;
@@ -375,10 +480,10 @@ module ibex_if_stage import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
 
         .instr_req_o         ( instr_req_temp             ),
         .instr_addr_o        ( instr_addr_temp            ),
-        .instr_gnt_i         ( instr_gnt_i                ),
-        .instr_rvalid_i      ( instr_rvalid_i             ),
-        .instr_rdata_i       ( instr_rdata_i[31:0]        ),
-        .instr_err_i         ( instr_err                  ),
+        .instr_gnt_i         ( instr_gnt_i_temp                ),
+        .instr_rvalid_i      ( instr_rvalid_i_temp             ),
+        .instr_rdata_i       ( instr_rdata_i_temp[31:0]        ),
+        .instr_err_i         ( instr_err_temp                  ),
 
         .ic_tag_req_o        ( ic_tag_req_o               ),
         .ic_tag_write_o      ( ic_tag_write_o             ),
@@ -422,10 +527,10 @@ module ibex_if_stage import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
 
         .instr_req_o         ( instr_req_temp                ),
         .instr_addr_o        ( instr_addr_temp               ),
-        .instr_gnt_i         ( instr_gnt_i                ),
-        .instr_rvalid_i      ( instr_rvalid_i             ),
-        .instr_rdata_i       ( instr_rdata_i[31:0]        ),
-        .instr_err_i         ( instr_err                  ),
+        .instr_gnt_i         ( instr_gnt_i_temp                ),
+        .instr_rvalid_i      ( instr_rvalid_i_temp             ),
+        .instr_rdata_i       ( instr_rdata_i_temp[31:0]        ),
+        .instr_err_i         ( instr_err_temp                  ),
 
         .busy_o              ( prefetch_busy              )
     );
