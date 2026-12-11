@@ -47,7 +47,7 @@ module ibex_fetch_fifo #(
   logic [DEPTH-1:0] [31:0]  rdata_d,   rdata_q;
   logic [DEPTH-1:0]         err_d,     err_q;
   logic [DEPTH-1:0]         valid_d,   valid_q;
-  logic [DEPTH-1:0]         lowest_free_entry;
+  logic [DEPTH-1:0]         lowest_free_entry; // the index @ 0b1 indicates the next free position in FIFO
   logic [DEPTH-1:0]         valid_pushed, valid_popped;
   logic [DEPTH-1:0]         entry_en;
 

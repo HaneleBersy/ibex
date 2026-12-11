@@ -649,7 +649,7 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   `ASSERT_INIT(IbexMuBiSecureOffBottomBitClear, IbexMuBiOff[0] == 1'b0)
 
   // fetch_enable_i can be used to stop the core fetching new instructions
-  if (SecureIbex) begin : g_instr_req_gated_secure
+  if (SecureIbex) begin : g_instr_req_gated_secureunused_instr_new_id
     // For secure Ibex fetch_enable_i must be a specific multi-bit pattern to enable instruction
     // fetch
     // SEC_CM: FETCH.CTRL.LC_GATED
@@ -663,6 +663,37 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     assign instr_req_gated = instr_req_int & fetch_enable_i[0];
     assign instr_exec      = fetch_enable_i[0];
   end
+
+  // CUSTOM : Delay core's fetching
+  
+  // Context :
+  // Delay instr_req_int. This signal triggers the IF's prefetch buffer to fetch a new valid instruction from instruction memory.
+  // Indirectly, instr_req_int controls/triggers activity of the "Instruction memory interface"
+  
+  // Logic description :
+  // Based on the csr_lockstep.
+  // If this core is in "shadow" (core-) mode, then delay its 
+  // instruction fetching of "lockstep delay" clock-cyckes.
+
+  logic instr_req_int_delayed; // will become instr_req_int
+  assign instr_req_int = instr_req_int_fifo[0];
+  
+  logic [7:0] instr_req_int_fifo;
+
+  // 8 clock cycle delay
+  for ( genvar i = 0; i < 7; i++) begin :g_instr_req_int_fifo_delay
+    always_ff @(posedge clk_i or negedge rst_ni) begin
+      if (!rst_ni) begin
+        instr_req_int_fifo <= 'b0;
+      end else begin
+          instr_req_int_fifo [i] <= instr_req_int_fifo [i + 1];
+        end
+      end 
+  end
+
+  assign instr_req_int_fifo [7] = instr_req_int_delayed;
+
+
 
   //////////////
   // ID stage //
@@ -706,7 +737,7 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     .instr_valid_clear_o   (instr_valid_clear),
     .id_in_ready_o         (id_in_ready),
     .instr_exec_i          (instr_exec),
-    .instr_req_o           (instr_req_int),
+    .instr_req_o           (instr_req_int_delayed), // CUSTOM
     .pc_set_o              (pc_set),
     .pc_mux_o              (pc_mux_id),
     .nt_branch_mispredict_o(nt_branch_mispredict),

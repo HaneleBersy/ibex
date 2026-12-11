@@ -31,6 +31,15 @@
 lint_off -rule WIDTH -file "*/rtl/ibex_simple_system.sv"
          -match "*expects 1 bits*Initial value's CONST '32'h1'*"
 
+// CUSTOM :
+// Disable optimization warnings... they only impact simulation speed not its behavior. 
+lint_off -rule UNOPTPUBLIC -file "*/rtl/ibex_simple_system.sv"
+
+// Disable unused param warnings in all files...
+lint_off -rule UNUSEDPARAM //-file "*/rtl/ibex_simple_system.sv"
+lint_off -rule UNUSEDSIGNAL //-file "*/rtl/ibex_simple_system.sv"
+lint_off -rule UNOPTFLAT //-file "*/rtl/ibex_simple_system.sv"
+
 // This isn't a waiver, as such, but rather tells Verilator to expose
 // the given parameters' values to C++. This allows cosim to figure
 // out what flavour of core it is running, which allows us to call

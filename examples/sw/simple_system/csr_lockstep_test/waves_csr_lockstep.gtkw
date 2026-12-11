@@ -1,70 +1,101 @@
 [*]
 [*] GTKWave Analyzer v3.3.126 (w)1999-2026 BSI
-[*] Wed Dec  2 14:13:26 2026
+[*] Fri Dec  4 13:57:53 2026
 [*]
 [dumpfile] "/home/helen/Projects/ibex/sim.fst"
-[dumpfile_mtime] "Wed Dec  2 13:19:08 2026"
-[dumpfile_size] 76406
+[dumpfile_mtime] "Fri Dec  4 13:43:54 2026"
+[dumpfile_size] 1820485
 [savefile] "/home/helen/Projects/ibex/examples/sw/simple_system/csr_lockstep_test/waves_csr_lockstep.gtkw"
 [timestart] 0
 [size] 1920 985
-[pos] -1 -1
-*-6.000000 9 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+[pos] -27 -24
+*-2.800000 17 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
 [treeopen] TOP.
 [treeopen] TOP.ibex_simple_system.
 [treeopen] TOP.ibex_simple_system.u_top.
 [treeopen] TOP.ibex_simple_system.u_top.u_ibex_top.
 [treeopen] TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.
-[treeopen] TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.cs_registers_i.
 [treeopen] TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.csr_lockstep.
 [treeopen] TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.
 [treeopen] TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.gen_prefetch_buffer.
 [treeopen] TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.
 [treeopen] TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.
-[sst_width] 485
-[signals_width] 387
+[sst_width] 297
+[signals_width] 434
 [sst_expanded] 1
-[sst_vpaned_height] 630
+[sst_vpaned_height] 535
 @28
 TOP.ibex_simple_system.u_top.clk_i
-@29
 TOP.ibex_simple_system.u_top.rst_ni
 @200
 -
--top-level: instruction-fetching
+@22
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.pc_if_o[31:0]
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.pc_id_o[31:0]
 @28
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.instr_new_id_o
+@22
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.instr_rdata_id_o[31:0]
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.instr_out[31:0]
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.instr_decompressed[31:0]
+@28
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.illegal_c_insn
+@22
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.if_instr_rdata[31:0]
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.fetch_addr[31:0]
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.fetch_rdata[31:0]
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.out_addr_o[31:0]
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.rdata_unaligned[31:0]
+@28
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.valid_q[2:0]
+@22
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.in_rdata_i[31:0]
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.rdata[31:0]
+@23
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.instr_rdata_i[31:0]
+@200
+-
+-core :
+@28
+[color] 5
 TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.instr_req_o
-TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.instr_gnt_i
-TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.instr_rvalid_i
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.instr_valid_id
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.if_instr_valid
+[color] 1
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.instr_req_o
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.id_in_ready_i
+TOP.ibex_simple_system.instr_req
 @22
 TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.instr_addr_o[31:0]
-TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.instr_rdata_i[31:0]
+TOP.ibex_simple_system.instr_addr[31:0]
 @28
+TOP.ibex_simple_system.instr_rvalid
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.instr_gnt_i
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.instr_rvalid_i
 TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.instr_err_i
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.instr_intg_err
 @200
 -
--prefetch_buffer
+-fifo
 @28
-TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.ready_i
-@22
-TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.rdata_o[31:0]
-@200
--
--csr_lockstep
-@28
-+{TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.csr_lockstep.core_mode[1:0]} TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.csr_lockstep.core_mode[1:0]
-TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.csr_lockstep.lockstep_delay[2:0]
-TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.csr_lockstep.mismatch_cnt[2:0]
-TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.csr_lockstep.rb_en
-@22
-TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.csr_lockstep.undef[22:0]
-@20000
--
+TOP.ibex_simple_system.u_top.clk_i
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.clear_i
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.busy_o[1:0]
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.valid_q[2:0]
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.pop_fifo
 @22
 TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.rdata_q.rdata_q[0][31:0]
 TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.rdata_q.rdata_q[1][31:0]
 TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.rdata_q.rdata_q[2][31:0]
 @200
 -
+-Instruction decode :
+@800022
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.id_stage_i.instr_rdata_c_i[15:0]
+@1001200
+-group_end
+@22
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.id_stage_i.instr_rdata_i[31:0]
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.id_stage_i.instr_rdata_alu_i[31:0]
 [pattern_trace] 1
 [pattern_trace] 0

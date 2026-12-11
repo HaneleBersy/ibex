@@ -119,7 +119,8 @@ module ibex_prefetch_buffer #(
   assign valid_new_req = req_i & (fifo_ready | branch_i) &
                          ~rdata_outstanding_q[NUM_REQS-1];
 
-  assign valid_req = valid_req_q | valid_new_req;
+  assign valid_req =  valid_req_q | valid_new_req;
+
 
   // Hold the request stable for requests that didn't get granted
   assign valid_req_d = valid_req & ~instr_gnt_i;

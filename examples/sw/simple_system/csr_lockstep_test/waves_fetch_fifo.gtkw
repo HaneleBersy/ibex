@@ -1,0 +1,63 @@
+[*]
+[*] GTKWave Analyzer v3.3.126 (w)1999-2026 BSI
+[*] Fri Dec 11 15:31:42 2026
+[*]
+[dumpfile] "/home/helen/Projects/ibex/sim.fst"
+[dumpfile_mtime] "Fri Dec 11 15:10:33 2026"
+[dumpfile_size] 76487
+[savefile] "/home/helen/Projects/ibex/examples/sw/simple_system/csr_lockstep_test/waves_fetch_fifo.gtkw"
+[timestart] 2
+[size] 1920 985
+[pos] -27 -24
+*-3.600000 15 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+[treeopen] TOP.
+[treeopen] TOP.ibex_simple_system.
+[treeopen] TOP.ibex_simple_system.u_top.
+[treeopen] TOP.ibex_simple_system.u_top.u_ibex_top.
+[treeopen] TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.
+[treeopen] TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.
+[treeopen] TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.gen_prefetch_buffer.
+[treeopen] TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.
+[treeopen] TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.
+[sst_width] 297
+[signals_width] 300
+[sst_expanded] 1
+[sst_vpaned_height] 399
+@28
+[color] 1
+TOP.ibex_simple_system.u_top.clk_i
+TOP.ibex_simple_system.u_top.rst_ni
+@200
+-
+@28
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.instr_req_o
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.valid_req_q
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.valid_new_req
+@200
+-
+-valid_req_d
+@28
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.instr_gnt_i
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.valid_req
+@200
+-
+-valid_new_req
+@28
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.req_i
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_ready
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.branch_i
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.rdata_outstanding_q[1:0]
+@200
+-
+-req_i
+@28
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.instr_req_gated
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.instr_req_int
+@22
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.fetch_enable_i[3:0]
+@200
+-
+@23
+TOP.ibex_simple_system.u_top.u_ibex_top.u_ibex_core.if_stage_i.csr_lockstep_i[31:0]
+[pattern_trace] 1
+[pattern_trace] 0

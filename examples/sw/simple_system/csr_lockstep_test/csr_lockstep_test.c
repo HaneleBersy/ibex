@@ -10,7 +10,7 @@
 int main(int argc, char **argv) {
   
   // Set core to slave mode
-  // Set lockstep delay to 111
+  // Set lockstep delay to 0b111
   asm("li t0, 0xE");
   asm("csrw 0x800,t0");
   
