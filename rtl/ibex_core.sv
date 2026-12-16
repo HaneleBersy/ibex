@@ -653,47 +653,97 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     // For secure Ibex fetch_enable_i must be a specific multi-bit pattern to enable instruction
     // fetch
     // SEC_CM: FETCH.CTRL.LC_GATED
-    assign instr_req_gated = instr_req_int & (fetch_enable_i == IbexMuBiOn);
+    assign instr_req_gated = instr_req_int_delayed & (fetch_enable_i == IbexMuBiOn); // CUSTOM
     assign instr_exec      = fetch_enable_i == IbexMuBiOn;
   end else begin : g_instr_req_gated_non_secure
     // For non secure Ibex only the bottom bit of fetch enable is considered
     logic unused_fetch_enable;
     assign unused_fetch_enable = ^fetch_enable_i[$bits(ibex_mubi_t)-1:1];
 
-    assign instr_req_gated = instr_req_int & fetch_enable_i[0];
+    assign instr_req_gated = instr_req_int_delayed & fetch_enable_i[0]; // CUSTOM
     assign instr_exec      = fetch_enable_i[0];
   end
 
-  // CUSTOM : Delay core's fetching
-  
-  // Context :
+  // CUSTOM : Delay core's fetching w/ a FIFO.
   // Delay instr_req_int. This signal triggers the IF's prefetch buffer to fetch a new valid instruction from instruction memory.
-  // Indirectly, instr_req_int controls/triggers activity of the "Instruction memory interface"
-  
-  // Logic description :
-  // Based on the csr_lockstep.
-  // If this core is in "shadow" (core-) mode, then delay its 
-  // instruction fetching of "lockstep delay" clock-cyckes.
+  // Indirectly, instr_req_int controls/triggers activity of the "Instruction memory interface".
+  // The delay is determined by csr_lockstep. If the core mode is "slave", then delay the core by
+  // "lockstep delay" clock cylcles. The delay is implemented with a FIFO, the original instruction request signal is
+  // inserted at the right index of the FIFO.
 
-  logic instr_req_int_delayed; // will become instr_req_int
-  assign instr_req_int = instr_req_int_fifo[0];
   
-  logic [7:0] instr_req_int_fifo;
+  logic [7:0] instr_req_int_fifo; // FIFO, holds the last instr_req_int signals.
 
-  // 8 clock cycle delay
-  for ( genvar i = 0; i < 7; i++) begin :g_instr_req_int_fifo_delay
+  // Registering csr_lockstep to identify what part of it
+  // changes
+  lockstep_t csr_lockstep_q;
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      csr_lockstep_q <= 'b0;
+    end else begin
+      csr_lockstep_q <= csr_lockstep;
+    end
+  end
+  
+  // Asserted to locate the difference between the previous and the next
+  // csr_lockstep's state.
+  logic diff_core_mode, diff_lockstep_delay;
+  logic diff_rb_en, diff_mismatch_cnt; //, diff_undef;
+
+  assign diff_core_mode = (csr_lockstep.core_mode != csr_lockstep_q.core_mode) ? 1'b1 : 1'b0;
+  assign diff_lockstep_delay = (csr_lockstep.lockstep_delay != csr_lockstep_q.lockstep_delay) ? 1'b1 : 1'b0;
+  assign diff_rb_en = (csr_lockstep.rb_en != csr_lockstep_q.rb_en) ? 1'b1 : 1'b0;
+  assign diff_mismatch_cnt = (csr_lockstep.mismatch_cnt != csr_lockstep_q.mismatch_cnt) ? 1'b1 : 1'b0;
+
+  // --- Handle "instr_req_int" FIFO --- //
+  // The Fifo is reset :
+  // -> at HW reset;
+  // -> when the core mode changes to shadow.
+  // Else, elements are pushed through fifo ( i <- i + 1).
+  for (genvar i = 0; i < 7; i++) begin : g_instr_req_int_fifo
     always_ff @(posedge clk_i or negedge rst_ni) begin
-      if (!rst_ni) begin
-        instr_req_int_fifo <= 'b0;
+      if(!rst_ni) begin
+        instr_req_int_fifo[i] <= 1'b0;
       end else begin
-          instr_req_int_fifo [i] <= instr_req_int_fifo [i + 1];
+        if(diff_core_mode == 1'b1 & csr_lockstep.core_mode == 2'b10) begin
+            instr_req_int_fifo[i] <= 1'b0;
+        end else begin 
+          instr_req_int_fifo[i] <= instr_req_int_fifo[i+1];
         end
-      end 
+      end
+    end
   end
 
-  assign instr_req_int_fifo [7] = instr_req_int_delayed;
+  // --- Connect "instr_req_int" to FIFO element --- //
+  // instr_req_int is delayed if the core is in shadow mode. The delay is given lockstep_delay of the csr_lockstep.
+  // The delay is applied by switching instr_req_int to the right fifo index.
 
-
+  logic instr_req_int_delayed; // will become instr_req_int
+ 
+  // Move the FIFO. Fifo[i] becomes fifo [i+1]. Fifo[7] always takes the fresh input
+  assign instr_req_int_fifo[7] = instr_req_int; 
+ 
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      instr_req_int_delayed <= 1'b0;
+    end else begin
+      if(csr_lockstep.core_mode == 2'b10) begin
+        case(csr_lockstep.lockstep_delay)
+          3'b000: instr_req_int_delayed <= instr_req_int_fifo [7];
+          3'b001: instr_req_int_delayed <= instr_req_int_fifo [6];
+          3'b010: instr_req_int_delayed <= instr_req_int_fifo [5];
+          3'b011: instr_req_int_delayed <= instr_req_int_fifo [4];
+          3'b100: instr_req_int_delayed <= instr_req_int_fifo [3];
+          3'b101: instr_req_int_delayed <= instr_req_int_fifo [2];
+          3'b110: instr_req_int_delayed <= instr_req_int_fifo [1];
+          3'b111: instr_req_int_delayed <= instr_req_int_fifo [0];
+        endcase 
+      end else begin
+        // Bypass the fifo 
+        instr_req_int_delayed <= instr_req_int_fifo[7];
+      end
+    end
+  end
 
   //////////////
   // ID stage //
@@ -737,7 +787,7 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     .instr_valid_clear_o   (instr_valid_clear),
     .id_in_ready_o         (id_in_ready),
     .instr_exec_i          (instr_exec),
-    .instr_req_o           (instr_req_int_delayed), // CUSTOM
+    .instr_req_o           (instr_req_int), // CUSTOM
     .pc_set_o              (pc_set),
     .pc_mux_o              (pc_mux_id),
     .nt_branch_mispredict_o(nt_branch_mispredict),
