@@ -695,6 +695,7 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   assign diff_rb_en = (csr_lockstep.rb_en != csr_lockstep_q.rb_en) ? 1'b1 : 1'b0;
   assign diff_mismatch_cnt = (csr_lockstep.mismatch_cnt != csr_lockstep_q.mismatch_cnt) ? 1'b1 : 1'b0;
 
+
   // --- Handle "instr_req_int" FIFO --- //
   // The Fifo is reset :
   // -> at HW reset;
@@ -719,31 +720,48 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   // The delay is applied by switching instr_req_int to the right fifo index.
 
   logic instr_req_int_delayed; // will become instr_req_int
- 
-  // Move the FIFO. Fifo[i] becomes fifo [i+1]. Fifo[7] always takes the fresh input
-  assign instr_req_int_fifo[7] = instr_req_int; 
- 
-  always_ff @(posedge clk_i or negedge rst_ni) begin
-    if (!rst_ni) begin
-      instr_req_int_delayed <= 1'b0;
-    end else begin
+  always_comb begin
       if(csr_lockstep.core_mode == 2'b10) begin
         case(csr_lockstep.lockstep_delay)
-          3'b000: instr_req_int_delayed <= instr_req_int_fifo [7];
-          3'b001: instr_req_int_delayed <= instr_req_int_fifo [6];
-          3'b010: instr_req_int_delayed <= instr_req_int_fifo [5];
-          3'b011: instr_req_int_delayed <= instr_req_int_fifo [4];
-          3'b100: instr_req_int_delayed <= instr_req_int_fifo [3];
-          3'b101: instr_req_int_delayed <= instr_req_int_fifo [2];
-          3'b110: instr_req_int_delayed <= instr_req_int_fifo [1];
-          3'b111: instr_req_int_delayed <= instr_req_int_fifo [0];
+          3'b000: instr_req_int_delayed = instr_req_int_fifo [7];
+          3'b001: instr_req_int_delayed = instr_req_int_fifo [6];
+          3'b010: instr_req_int_delayed = instr_req_int_fifo [5];
+          3'b011: instr_req_int_delayed = instr_req_int_fifo [4];
+          3'b100: instr_req_int_delayed = instr_req_int_fifo [3];
+          3'b101: instr_req_int_delayed = instr_req_int_fifo [2];
+          3'b110: instr_req_int_delayed = instr_req_int_fifo [1];
+          3'b111: instr_req_int_delayed = instr_req_int_fifo [0];
         endcase 
       end else begin
         // Bypass the fifo 
-        instr_req_int_delayed <= instr_req_int_fifo[7];
+        instr_req_int_delayed = instr_req_int_fifo[7];
       end
     end
-  end
+
+    // Move the FIFO. Fifo[i] becomes fifo [i+1]. Fifo[7] always takes the fresh input
+  assign instr_req_int_fifo[7] = instr_req_int; 
+ 
+  // always_ff @(posedge clk_i or negedge rst_ni) begin
+  //   if (!rst_ni) begin
+  //     instr_req_int_delayed <= 1'b0;
+  //   end else begin
+  //     if(csr_lockstep.core_mode == 2'b10) begin
+  //       case(csr_lockstep.lockstep_delay)
+  //         3'b000: instr_req_int_delayed <= instr_req_int_fifo [7];
+  //         3'b001: instr_req_int_delayed <= instr_req_int_fifo [6];
+  //         3'b010: instr_req_int_delayed <= instr_req_int_fifo [5];
+  //         3'b011: instr_req_int_delayed <= instr_req_int_fifo [4];
+  //         3'b100: instr_req_int_delayed <= instr_req_int_fifo [3];
+  //         3'b101: instr_req_int_delayed <= instr_req_int_fifo [2];
+  //         3'b110: instr_req_int_delayed <= instr_req_int_fifo [1];
+  //         3'b111: instr_req_int_delayed <= instr_req_int_fifo [0];
+  //       endcase 
+  //     end else begin
+  //       // Bypass the fifo 
+  //       instr_req_int_delayed <= instr_req_int_fifo[7];
+  //     end
+  //   end
+  // end
 
   //////////////
   // ID stage //
