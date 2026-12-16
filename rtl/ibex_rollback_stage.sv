@@ -3,7 +3,7 @@
 // In case of mismatch, both cores are rolled back
 // to execute again the instruction.
 
-module ibex_rollback 
+module ibex_rollback_stage 
 #(
   parameter int unsigned MismatchCounterLen = 3,
   parameter logic [MismatchCounterLen-1:0] MismatchCounterThreshold = '1
@@ -16,13 +16,13 @@ module ibex_rollback
   // b01 split mode : independant core
   // b10 locked mode : main core, executes first
   // b11 locking mode : shadow core, executes after
-  input logic [1:0] core_mode_i,
+  input lockstep_t csr_lockstep;
 
-  // Core's EX output signals
-  input logic instr_req_i,
+  // This core's EX output signals
+  input logic core_out_i,
 
-  // External core's EX output signals
-  input logic ext_instr_req_i, 
+  // Other core's EX output signals
+  input logic ext_core_out_i, 
   
   // Rollback lines
   input logic [1:0] ext_rb_trig_i, // rollback triggers from outside : either other core triggers rb or an external hw triggers rb
@@ -131,6 +131,33 @@ module ibex_rollback
     // assign ext_outputs.core_busy           = shadow_core_busy_i;
     // assign ext_outputs.rf_wcap_wb          = shadow_rf_wcap_wb_i;
 
+    logic core_out_delayed;
+    logic [7:0] core_out_fifo;
+
+    // TODO: If this core is MAIN, delay its output signals, becaus it has to wait
+    always_comb begin
+        if(csr_lockstep.core_mode == 2'b01) begin
+          case(csr_lockstep.lockstep_delay)
+            3'b000: core_out_delayed = core_out_fifo [7];
+            3'b001: core_out_delayed = core_out_fifo [6];
+            3'b010: core_out_delayed = core_out_fifo [5];
+            3'b011: core_out_delayed = core_out_fifo [4];
+            3'b100: core_out_delayed = core_out_fifo [3];
+            3'b101: core_out_delayed = core_out_fifo [2];
+            3'b110: core_out_delayed = core_out_fifo [1];
+            3'b111: core_out_delayed = core_out_fifo [0];
+          endcase 
+        end else begin
+          // Bypass the fifo 
+          core_out_delayed = core_out_fifo [7];
+        end
+      end
+
+    // Move the FIFO. Fifo[i] becomes fifo [i+1]. Fifo[7] always takes the fresh input
+    assign core_out_fifo[7] = core_out_i; 
+
+
+
     // TODO : handle reset 
     // TODO : synchronous ?
 
@@ -143,7 +170,7 @@ module ibex_rollback
       if(!rst_ni)
         outputs_mismatch <= 1'b0;
       else
-        outputs_mismatch <= (outputs != ext_outputs);
+        outputs_mismatch <= (core_out_delayed != ext_core_out_i);
     end
     
     /*
@@ -156,7 +183,7 @@ module ibex_rollback
            mismatch_counter_local <= 0;
           end
         else begin
-          if(outputs_mismatch == 1'b1 && core_rb_trig_o == 1'b0) begin
+          if(outputs_mismatch == 1'b1 & core_rb_trig_o == 1'b0) begin
             mismatch_counter_local <= mismatch_counter_local + 1;
           end
           else begin
@@ -176,7 +203,7 @@ module ibex_rollback
         mismatch_cnt_o <= 'b0;
       end
       else begin
-        if(outputs_mismatch == 1'b1 || |ext_rb_trig_i == 1'b1) begin
+        if(outputs_mismatch == 1'b1 | |ext_rb_trig_i == 1'b1) begin
           core_rb_trig_o <= 1'b1;
           mismatch_cnt_o <= mismatch_counter_local;
         end
