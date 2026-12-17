@@ -244,51 +244,52 @@ module ibex_rollback_stage import ibex_pkg::*;
     //
     // A core rollback can only be triggered if rb_en of the csr_lockstep_i is asserted.
     // To trigger a core rollback, the core's mode must also be accounted for :
+    //
     // -> Split :
     // trigger only a rb if any of the external rollback triggers are asserted.
     //
     // -> Main :
-    // trigger a rb if outputs mismatch and the mismatch counter is below the csr_lockstep.mismatch_cnt
+    // trigger a rb if outputs mismatch and the mismatch counter is below the csr_lockstep.mismatch_cnt.
     // trigger a rb if any of the external rollback triggers are asserted.
     //
     // -> Shadow :
     // trigger only a rb if any of the external rollback triggers are asserted.
-    //
 
     always_ff @(posedge clk_i or negedge rst_ni) begin
         if(!rst_ni) begin
           core_rb_trig_o <= 1'b0;
-          mismatch_cnt_o <= 'b0;
           end
         else begin
           if(csr_lockstep_i.rb_en == 1'b1) begin
             if(|ext_rb_trig_i == 1'b1) begin
               core_rb_trig_o <= 1'b1;
-              mismatch_cnt_o <= 'b0;
             end else if(csr_lockstep_i.core_mode == 2'b01) begin
               if(mismatch_counter_local < csr_lockstep_i.mismatch_cnt) begin
                 if(outputs_mismatch == 1'b1) begin
                   core_rb_trig_o <= 1'b1;
-                  mismatch_cnt_o <= mismatch_counter_local;
+
                 end else begin 
                   core_rb_trig_o <= 1'b0;
-                  mismatch_cnt_o <= 'b0;
                 end
               end else begin
                 // don't rollback, rather trigger the alarms
                 core_rb_trig_o <= 1'b0;
-                mismatch_cnt_o <= mismatch_counter_local;
               end
             end else begin
               core_rb_trig_o <= 1'b0;
-              mismatch_cnt_o <= 'b0;
             end
           end
         end
       end
+    
+    // --- Output mismatch counter value --- //
+    // If there are output mismatches, the mismatch counter value is outputted.
+    // This is helpful for tracing errors and almost necessary for ASIL-D safety goals.
+    assign mismatch_cnt_o = outputs_mismatch ? mismatch_counter_local : 'b0;
+    
 
     // --- Update mismatch counter --- //
-    // The mismatch counter is active only if the core mode is "Main".
+    // The mismatch counter is active only if the core mode is main.
     // It synchronizes the counting of how many mismatches there are for a given instruction.
     logic [MismatchCounterLen-1:0] mismatch_counter_local;
 
