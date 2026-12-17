@@ -12,6 +12,7 @@ ibex_decoder.sv
 ibex_ex_block.sv
 ibex_id_stage.sv
 ibex_if_stage.sv
+ibex_rollback_stage.sv // CUSTOM
 ibex_load_store_unit.sv
 ibex_multdiv_slow.sv
 ibex_multdiv_fast.sv

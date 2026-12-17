@@ -669,13 +669,11 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   // Indirectly, instr_req_int controls/triggers activity of the "Instruction memory interface".
   // The delay is determined by csr_lockstep. If the core mode is "slave", then delay the core by
   // "lockstep delay" clock cylcles. The delay is implemented with a FIFO, the original instruction request signal is
-  // inserted at the right index of the FIFO.
+  // inserted at the right index of the FIFO to create the expected delay.
 
-  
-  logic [7:0] instr_req_int_fifo; // FIFO, holds the last instr_req_int signals.
+  logic [7:0] instr_req_int_fifo; // FIFO, holds the last instr_req_int signals
 
-  // Registering csr_lockstep to identify what part of it
-  // changes
+  // Registering csr_lockstep to identify what part of it changes
   lockstep_t csr_lockstep_q;
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
@@ -1011,6 +1009,85 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
 
     .ex_valid_o(ex_valid)
   );
+
+  // CUSTOM Rollback stage
+  logic core_rb_trig_o;
+  logic [3-1:0] mismatch_cnt_o;
+  ibex_rollback_stage #(
+      .MismatchCounterLen(3),
+      .MismatchCounterThreshold(2)
+    ) u_ibex_rollback_stage (
+      .clk_i(clk_i),
+      .rst_ni(rst_ni),
+
+      .csr_lockstep_i(csr_lockstep),
+      
+      // core outputs
+      .instr_req_i(instr_req_o),
+      .instr_addr_i(instr_addr_o),
+      .data_req_i(data_req_o),
+      .data_we_i(data_we_o),
+      .data_be_i(data_be_o),
+      .data_addr_i(data_addr_o),
+      .data_wdata_i(data_wdata_o),
+      .data_tag_i(data_tag_o),
+      .rf_raddr_a_i(rf_raddr_a),
+      .rf_raddr_b_i(rf_raddr_b),
+      .rf_waddr_wb_i(rf_waddr_wb),
+      .rf_we_wb_i(rf_we_wb),
+      // .rf_wdata_wb_i(rf_wdata_wb),
+      // .ic_tag_req_i(ic_tag_req_o),
+      .ic_tag_write_i(ic_tag_write_o),
+      // .ic_tag_addr_i(ic_tag_addr_o),
+      // .ic_tag_wdata_i(ic_tag_wdata_o),
+      // .ic_data_req_i(ic_data_req_o),
+      .ic_data_write_i(ic_data_write_o),
+      // .ic_data_addr_i(ic_data_addr_o),
+      // .ic_data_wdata_i(ic_data_wdata_o),
+      .ic_scr_key_req_i(ic_scr_key_req_o),
+      .irq_pending_i(irq_pending_o),
+      .crash_dump_i(crash_dump_o),
+      .double_fault_seen_i(double_fault_seen_o),
+      .core_busy_i(core_busy_o),
+  // .rf_wcap_wb_i('b0),
+
+      // External core outputs
+      .ext_instr_req_i(~instr_req_o),
+      .ext_instr_addr_i(instr_addr_o),
+      .ext_data_req_i(data_req_o),
+      .ext_data_we_i(data_we_o),
+      .ext_data_be_i(data_be_o),
+      .ext_data_addr_i(data_addr_o),
+      .ext_data_wdata_i(data_wdata_o),
+      .ext_data_tag_i(data_tag_o),
+      .ext_rf_raddr_a_i(rf_raddr_a),
+      .ext_rf_raddr_b_i(rf_raddr_b),
+      .ext_rf_waddr_wb_i(rf_waddr_wb),
+      .ext_rf_we_wb_i(rf_we_wb),
+      // .ext_rf_wdata_wb_i(rf_wdata_wb),
+      // .ext_ic_tag_req_i(ic_tag_req_o),
+      .ext_ic_tag_write_i(ic_tag_write_o),
+      // .ext_ic_tag_addr_i(ic_tag_addr_o),
+      // .ext_ic_tag_wdata_i(ic_tag_wdata_o),
+      // .ext_ic_data_req_i(ic_data_req_o),
+      .ext_ic_data_write_i(ic_data_write_o),
+      // .ext_ic_data_addr_i(ic_data_addr_o),
+      // .ext_ic_data_wdata_i(ic_data_wdata_o),
+      .ext_ic_scr_key_req_i(ic_scr_key_req_o),
+      .ext_irq_pending_i(irq_pending_o),
+      .ext_crash_dump_i(crash_dump_o),
+      .ext_double_fault_seen_i(double_fault_seen_o),
+      .ext_core_busy_i(core_busy_o),
+      // .ext_rf_wcap_wb_i('b0),
+
+      .ext_rb_trig_i('b0),
+      .core_rb_trig_o(core_rb_trig_o),
+
+      .mismatch_cnt_o(mismatch_cnt_o)
+    );
+
+
+
 
   //////////////
   // cheriot EX //
