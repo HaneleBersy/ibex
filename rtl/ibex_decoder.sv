@@ -280,7 +280,7 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
           cheriot_operator_o.CJAL = 1'b1;
           instr_is_cheriot_o      = 1'b1;
           illegal_insn            = 1'b0;
-          rf_we                   = 1'b1;
+          // CUSTOM rf_we                   = 1'b1;
           cheriot_adder_a_sel_o   = CHERIOT_ADDER_A_IMM21;
           cheriot_adder_b_sel_o   = CHERIOT_ADDER_B_PC;
           cheriot_setaddr_sel_o   = SETADDR_PCC_PCNXT;
@@ -293,7 +293,7 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
             jump_set_o       = 1'b1;
           end else begin
             // Calculate and store PC+4
-            rf_we            = 1'b1;
+            // CUSTOM rf_we            = 1'b1;
           end
         end
       end
@@ -305,7 +305,7 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
           if (instr[14:12] == 3'b0) cheriot_operator_o.CJALR = 1'b1;
           instr_is_cheriot_o    = 1'b1;
           rf_ren_a_o            = 1'b1;
-          rf_we                 = 1'b1;
+          // CUSTOM rf_we                 = 1'b1;
           cheriot_adder_a_sel_o = CHERIOT_ADDER_A_IMM12;
           cheriot_adder_b_sel_o = CHERIOT_ADDER_B_RS1;
           cheriot_setaddr_sel_o = SETADDR_PCC_PCNXT;
@@ -322,7 +322,7 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
             jump_set_o       = 1'b1;
           end else begin
             // Calculate and store PC+4
-            rf_we            = 1'b1;
+            // CUSTOM rf_we            = 1'b1;
           end
           if (instr[14:12] != 3'b0) begin
             illegal_insn = 1'b1;
@@ -430,7 +430,7 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
       /////////
 
       OPCODE_LUI: begin  // Load Upper Immediate
-        rf_we            = 1'b1;
+        // CUSTOM rf_we            = 1'b1;
       end
 
       OPCODE_AUIPC: begin
@@ -439,18 +439,18 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
           cheriot_operator_o.CAUIPCC = 1'b1;
           instr_is_cheriot_o         = 1'b1;
           illegal_insn               = 1'b0;
-          rf_we                      = 1'b1;
+          // CUSTOM rf_we                      = 1'b1;
           cheriot_adder_a_sel_o      = CHERIOT_ADDER_A_IMM20;
           cheriot_adder_b_sel_o      = CHERIOT_ADDER_B_PC;
           cheriot_setaddr_sel_o      = SETADDR_PCC_ARITH;
         end else begin
-          rf_we = 1'b1;
+          // CUSTOM rf_we = 1'b1;
         end
       end
 
       OPCODE_OP_IMM: begin // Register-Immediate ALU Operations
         rf_ren_a_o       = 1'b1;
-        rf_we            = 1'b1;
+        // CUSTOM rf_we            = 1'b1;
 
         unique case (instr[14:12])
           3'b000,
@@ -534,7 +534,7 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
       OPCODE_OP: begin  // Register-Register ALU operation
         rf_ren_a_o      = 1'b1;
         rf_ren_b_o      = 1'b1;
-        rf_we           = 1'b1;
+        // CUSTOM rf_we           = 1'b1;
         unique case ({instr[31:25], instr[14:12]})
           // RV32I ALU operations
           {7'b000_0000, 3'b000},
@@ -697,7 +697,7 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
           // instruction to read/modify CSR
           csr_access_o     = 1'b1;
           rf_wdata_sel_o   = RF_WD_CSR;
-          rf_we            = 1'b1;
+          // CUSTOM rf_we            = 1'b1;
 
           if (~instr[14]) begin
             rf_ren_a_o         = 1'b1;
@@ -730,7 +730,7 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
             ~illegal_c_insn_i) begin
           instr_is_cheriot_o = 1'b1;
           rf_ren_a_o       = 1'b1;
-          rf_we            = 1'b1;
+          // CUSTOM rf_we            = 1'b1;
 
           if (instr[14:12] == 3'b000) begin
             if (instr[31:25] == 7'h7f) begin
@@ -821,7 +821,7 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
           cheriot_operator_o.CAUICGP = 1'b1;
           instr_is_cheriot_o          = 1'b1;
           rf_ren_a_o                = 1'b1;
-          rf_we                     = 1'b1;
+          // CUSTOM rf_we                     = 1'b1;
           illegal_insn              = 1'b0;
           cheriot_adder_a_sel_o       = CHERIOT_ADDER_A_IMM20;
           cheriot_adder_b_sel_o       = CHERIOT_ADDER_B_RS1;
