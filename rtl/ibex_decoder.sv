@@ -117,7 +117,7 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
   logic        illegal_insn;
   logic        illegal_reg_16;
   logic        csr_illegal;
-  logic        rf_we;
+  logic        rf_we, rf_we_temp; // CUSTOM 
 
   logic [31:0] instr;
   logic [31:0] instr_alu;
@@ -235,7 +235,7 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
     multdiv_signed_mode_o   = 2'b00;
 
     rf_wdata_sel_o          = RF_WD_EX;
-    rf_we                   = 1'b0;
+    rf_we_temp              = 1'b0; // CUSTOM
     rf_ren_a_o              = 1'b0;
     rf_ren_b_o              = 1'b0;
 
@@ -280,7 +280,7 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
           cheriot_operator_o.CJAL = 1'b1;
           instr_is_cheriot_o      = 1'b1;
           illegal_insn            = 1'b0;
-          // CUSTOM rf_we                   = 1'b1;
+          rf_we_temp              = 1'b1; // CUSTOM
           cheriot_adder_a_sel_o   = CHERIOT_ADDER_A_IMM21;
           cheriot_adder_b_sel_o   = CHERIOT_ADDER_B_PC;
           cheriot_setaddr_sel_o   = SETADDR_PCC_PCNXT;
@@ -289,11 +289,11 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
 
           if (instr_first_cycle_i) begin
             // Calculate jump target (and store PC + 4 if BranchTargetALU is configured)
-            rf_we            = BranchTargetALU;
+            rf_we_temp       = BranchTargetALU; // CUSTOM 
             jump_set_o       = 1'b1;
           end else begin
             // Calculate and store PC+4
-            // CUSTOM rf_we            = 1'b1;
+            rf_we_temp              = 1'b1; // CUSTOM
           end
         end
       end
@@ -305,7 +305,7 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
           if (instr[14:12] == 3'b0) cheriot_operator_o.CJALR = 1'b1;
           instr_is_cheriot_o    = 1'b1;
           rf_ren_a_o            = 1'b1;
-          // CUSTOM rf_we                 = 1'b1;
+          rf_we_temp            = 1'b1; // CUSTOM
           cheriot_adder_a_sel_o = CHERIOT_ADDER_A_IMM12;
           cheriot_adder_b_sel_o = CHERIOT_ADDER_B_RS1;
           cheriot_setaddr_sel_o = SETADDR_PCC_PCNXT;
@@ -318,11 +318,11 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
 
           if (instr_first_cycle_i) begin
             // Calculate jump target (and store PC + 4 if BranchTargetALU is configured)
-            rf_we            = BranchTargetALU;
+            rf_we_temp       = BranchTargetALU; // CUSTOM
             jump_set_o       = 1'b1;
           end else begin
             // Calculate and store PC+4
-            // CUSTOM rf_we            = 1'b1;
+            rf_we_temp            = 1'b1; // CUSTOM
           end
           if (instr[14:12] != 3'b0) begin
             illegal_insn = 1'b1;
@@ -430,7 +430,7 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
       /////////
 
       OPCODE_LUI: begin  // Load Upper Immediate
-        // CUSTOM rf_we            = 1'b1;
+        rf_we_temp            = 1'b1; // CUSTOM
       end
 
       OPCODE_AUIPC: begin
@@ -439,18 +439,18 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
           cheriot_operator_o.CAUIPCC = 1'b1;
           instr_is_cheriot_o         = 1'b1;
           illegal_insn               = 1'b0;
-          // CUSTOM rf_we                      = 1'b1;
+          rf_we_temp                 = 1'b1; // CUSTOM
           cheriot_adder_a_sel_o      = CHERIOT_ADDER_A_IMM20;
           cheriot_adder_b_sel_o      = CHERIOT_ADDER_B_PC;
           cheriot_setaddr_sel_o      = SETADDR_PCC_ARITH;
         end else begin
-          // CUSTOM rf_we = 1'b1;
+          rf_we_temp                 = 1'b1; // CUSTOM
         end
       end
 
       OPCODE_OP_IMM: begin // Register-Immediate ALU Operations
         rf_ren_a_o       = 1'b1;
-        // CUSTOM rf_we            = 1'b1;
+        rf_we_temp       = 1'b1; // CUSTOM
 
         unique case (instr[14:12])
           3'b000,
@@ -534,7 +534,7 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
       OPCODE_OP: begin  // Register-Register ALU operation
         rf_ren_a_o      = 1'b1;
         rf_ren_b_o      = 1'b1;
-        // CUSTOM rf_we           = 1'b1;
+        rf_we_temp      = 1'b1; // CUSTOM
         unique case ({instr[31:25], instr[14:12]})
           // RV32I ALU operations
           {7'b000_0000, 3'b000},
@@ -642,7 +642,7 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
         unique case (instr[14:12])
           3'b000: begin
             // FENCE is treated as a NOP since all memory operations are already strictly ordered.
-            rf_we           = 1'b0;
+            rf_we_temp        = 1'b0; // CUSTOM
           end
           3'b001: begin
             // FENCE.I is implemented as a jump to the next PC, this gives the required flushing
@@ -651,7 +651,7 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
             // If present, the ICache will also be flushed.
             jump_in_dec_o   = 1'b1;
 
-            rf_we           = 1'b0;
+            rf_we_temp       = 1'b0; // CUSTOM
 
             if (instr_first_cycle_i) begin
               jump_set_o       = 1'b1;
@@ -697,7 +697,7 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
           // instruction to read/modify CSR
           csr_access_o     = 1'b1;
           rf_wdata_sel_o   = RF_WD_CSR;
-          // CUSTOM rf_we            = 1'b1;
+          rf_we_temp       = 1'b1; // CUSTOM
 
           if (~instr[14]) begin
             rf_ren_a_o         = 1'b1;
@@ -729,8 +729,8 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
         if ((BaseIsa == BaseIsaRV32IorCHERIoT) & (cheriot_enable_i == IbexMuBiOn) &
             ~illegal_c_insn_i) begin
           instr_is_cheriot_o = 1'b1;
-          rf_ren_a_o       = 1'b1;
-          // CUSTOM rf_we            = 1'b1;
+          rf_ren_a_o         = 1'b1;
+          rf_we_temp         = 1'b1; // CUSTOM
 
           if (instr[14:12] == 3'b000) begin
             if (instr[31:25] == 7'h7f) begin
@@ -818,11 +818,11 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
       OPCODE_AUICGP: begin
         if ((BaseIsa == BaseIsaRV32IorCHERIoT) & (cheriot_enable_i == IbexMuBiOn) &
             ~illegal_c_insn_i) begin
-          cheriot_operator_o.CAUICGP = 1'b1;
+          cheriot_operator_o.CAUICGP  = 1'b1;
           instr_is_cheriot_o          = 1'b1;
-          rf_ren_a_o                = 1'b1;
-          // CUSTOM rf_we                     = 1'b1;
-          illegal_insn              = 1'b0;
+          rf_ren_a_o                  = 1'b1;
+          rf_we_temp                  = 1'b1; // CUSTOM
+          illegal_insn                = 1'b0;
           cheriot_adder_a_sel_o       = CHERIOT_ADDER_A_IMM20;
           cheriot_adder_b_sel_o       = CHERIOT_ADDER_B_RS1;
           cheriot_setaddr_sel_o       = SETADDR_RFA_ARITH;
@@ -847,7 +847,7 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
     // insufficient privileges), or when accessing non-available registers in RV32E,
     // these cases are not handled here
     if (illegal_insn) begin
-      rf_we           = 1'b0;
+      rf_we_temp      = 1'b0; // CUSTOM
       data_req_o      = 1'b0;
       data_we_o       = 1'b0;
       jump_in_dec_o   = 1'b0;
