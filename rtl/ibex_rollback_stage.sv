@@ -44,6 +44,8 @@ module ibex_rollback_stage import ibex_pkg::*;
   input  logic [CapWidth-1:0]     ext_wcap_a_i,
   input  logic                    ext_we_a_i,
 
+  input logic new_instr_i,
+
   // Core's modus :
   // b01 split mode : independant core
   // b10 locked mode : main core, executes first
@@ -120,17 +122,40 @@ module ibex_rollback_stage import ibex_pkg::*;
   // --- Committing instruction --- //
   // If the outputs of both cores are equal, the instruction can be committed.
   // Committing the instruction will enable the reading/writing of memory (be it RF, main memory or CSR).
+  logic i;
   always_ff @(posedge clk_i or negedge rst_ni) begin
-      if(!rst_ni) begin
-          rb_committed_o <= 1'b0;
-          core_rb_trig_o <= 1'b0;
-          mismatch_cnt_o <= 0;
-        end
-      else begin
-        rb_committed_o <= (this_core_signals == ext_core_signals);
-        core_rb_trig_o <= ~(this_core_signals == ext_core_signals);
+      // if(!rst_ni) begin
+      //     rb_committed_o <= 1'b0;
+      //     core_rb_trig_o <= 1'b0;
+      //     mismatch_cnt_o <= 0;
+      //     i <= 0;
+      //   end
+      // else begin
+      //   if(new_instr_i == 1'b1) begin
+      //     if(this_core_signals != ext_core_signals && i == 0) begin
+      //       // the instruction has not been rollbacked yet. Do one rollback.
+      //       core_rb_trig_o <= 1'b1; // trigger the core rollback
+      //       rb_committed_o <= 1'b0; // don't commit the results to memory
+      //       i <= 1;
+      //     end
+      //   end else begin
+      //     core_rb_trig_o <= 1'b0;
+      //     rb_committed_o <= 1'b1;
+      //     i <= 0;
+      //   end
+    // stall instruction decoder after first new instruction 
+    if(new_instr_i | i ) begin
+        core_rb_trig_o <= 1'b0;
+        rb_committed_o <= 1'b0;
         mismatch_cnt_o <= 0;
-      end
+        i <= 1'b1;
+    end else begin
+        core_rb_trig_o <= 1'b0;
+        rb_committed_o <= 1'b1;
+        mismatch_cnt_o <= 0;
+        i <= 1'b0;
+    end      
+      // end
   end
 
   // core_outputs_t [7:0] outputs_fifo;
