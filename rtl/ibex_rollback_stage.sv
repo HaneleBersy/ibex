@@ -6,7 +6,10 @@
 module ibex_rollback_stage import ibex_pkg::*;
 #(
   parameter int unsigned MismatchCounterLen = 3,
-  parameter logic [MismatchCounterLen-1:0] MismatchCounterThreshold = '1
+  parameter logic [MismatchCounterLen-1:0] MismatchCounterThreshold = '1,
+  parameter int unsigned DataWidth = 32,
+  parameter int unsigned CapWidth = ibex_cheriot_pkg::REGCAP_W
+
   // parameter int unsigned RegFileDataWidth = 32,
   // parameter bit RegFileECC = 1'b0
 
@@ -15,69 +18,37 @@ module ibex_rollback_stage import ibex_pkg::*;
   input logic clk_i,
   input logic rst_ni,
 
+  output logic rb_committed_o,
+
+  // This core's signals
+  input  logic [4:0]              raddr_a_i,
+  input  logic [DataWidth-1:0]    rdata_a_o,
+  input  logic [CapWidth-1:0]     rcap_a_o,
+  input  logic [4:0]              raddr_b_i,
+  input  logic [DataWidth-1:0]    rdata_b_o,
+  input  logic [CapWidth-1:0]     rcap_b_o,
+  input  logic [4:0]              waddr_a_i,
+  input  logic [DataWidth-1:0]    wdata_a_i,
+  input  logic [CapWidth-1:0]     wcap_a_i,
+  input  logic                    we_a_i,
+  
+  // External core's signals
+  input  logic [4:0]              ext_raddr_a_i,
+  input  logic [DataWidth-1:0]    ext_rdata_a_o,
+  input  logic [CapWidth-1:0]     ext_rcap_a_o,
+  input  logic [4:0]              ext_raddr_b_i,
+  input  logic [DataWidth-1:0]    ext_rdata_b_o,
+  input  logic [CapWidth-1:0]     ext_rcap_b_o,
+  input  logic [4:0]              ext_waddr_a_i,
+  input  logic [DataWidth-1:0]    ext_wdata_a_i,
+  input  logic [CapWidth-1:0]     ext_wcap_a_i,
+  input  logic                    ext_we_a_i,
+
   // Core's modus :
   // b01 split mode : independant core
   // b10 locked mode : main core, executes first
   // b11 locking mode : shadow core, executes after
   input lockstep_t csr_lockstep_i,
-
-  // Core's output signals
-  input logic                        instr_req_i,
-  input logic [31:0]                 instr_addr_i,
-  input logic                        data_req_i,
-  input logic                        data_we_i,
-  input logic [3:0]                  data_be_i,
-  input logic [31:0]                 data_addr_i,
-  input logic [31:0]                 data_wdata_i,
-  input logic                        data_tag_i,
-  input logic [4:0]                  rf_raddr_a_i,
-  input logic [4:0]                  rf_raddr_b_i,
-  input logic [4:0]                  rf_waddr_wb_i,
-  input logic                        rf_we_wb_i,
-  // input logic [RegFileDataWidth-1:0] rf_wdata_wb_i,
-  // input logic [IC_NUM_WAYS-1:0]      ic_tag_req_i,
-  input logic                        ic_tag_write_i,
-  // input logic [IC_INDEX_W-1:0]       ic_tag_addr_i,
-  // input logic [TagSizeECC-1:0]       ic_tag_wdata_i,
-  // input logic [IC_NUM_WAYS-1:0]      ic_data_req_i,
-  input logic                        ic_data_write_i,
-  // input logic [IC_INDEX_W-1:0]       ic_data_addr_i,
-  // input logic [LineSizeECC-1:0]      ic_data_wdata_i,
-  input logic                        ic_scr_key_req_i,
-  input logic                        irq_pending_i,
-  input crash_dump_t                 crash_dump_i,
-  input logic                        double_fault_seen_i,
-  input ibex_mubi_t                  core_busy_i,
-// input cap_t                        rf_wcap_wb_i,
-  
-  // External core's output signals
-  input logic                        ext_instr_req_i,
-  input logic [31:0]                 ext_instr_addr_i,
-  input logic                        ext_data_req_i,
-  input logic                        ext_data_we_i,
-  input logic [3:0]                  ext_data_be_i,
-  input logic [31:0]                 ext_data_addr_i,
-  input logic [31:0]                 ext_data_wdata_i,
-  input logic                        ext_data_tag_i,
-  input logic [4:0]                  ext_rf_raddr_a_i,
-  input logic [4:0]                  ext_rf_raddr_b_i,
-  input logic [4:0]                  ext_rf_waddr_wb_i,
-  input logic                        ext_rf_we_wb_i,
-  // input logic [RegFileDataWidth-1:0] ext_rf_wdata_wb_i,
-  // input logic [IC_NUM_WAYS-1:0]      ext_ic_tag_req_i,
-  input logic                        ext_ic_tag_write_i,
-  // input logic [IC_INDEX_W-1:0]       ext_ic_tag_addr_i,
-  // input logic [TagSizeECC-1:0]       ext_ic_tag_wdata_i,
-  // input logic [IC_NUM_WAYS-1:0]      ext_ic_data_req_i,
-  input logic                        ext_ic_data_write_i,
-  // input logic [IC_INDEX_W-1:0]       ext_ic_data_addr_i,
-  // input logic [LineSizeECC-1:0]      ext_ic_data_wdata_i,
-  input logic                        ext_ic_scr_key_req_i,
-  input logic                        ext_irq_pending_i,
-  input crash_dump_t                 ext_crash_dump_i,
-  input logic                        ext_double_fault_seen_i,
-  input ibex_mubi_t                  ext_core_busy_i,
-// input cap_t                        ext_rf_wcap_wb_i,
   
   // Rollback lines
   input logic [1:0] ext_rb_trig_i, // rollback triggers from outside : either other core triggers rb or an external hw triggers rb
@@ -100,213 +71,185 @@ module ibex_rollback_stage import ibex_pkg::*;
    // Also if the core is split, then it does not need to use the buffer
 
 
-    // Core output signals
-    typedef struct packed {
-    logic                        instr_req;
-    logic [31:0]                 instr_addr;
-    logic                        data_req;
-    logic                        data_we;
-    logic [3:0]                  data_be;
-    logic [31:0]                 data_addr;
-    logic [31:0]                 data_wdata;
-    logic                        data_tag;
-    logic [4:0]                  rf_raddr_a;
-    logic [4:0]                  rf_raddr_b;
-    logic [4:0]                  rf_waddr_wb;
-    logic                        rf_we_wb;
-    // logic [RegFileDataWidth-1:0] rf_wdata_wb;
-    // logic [IC_NUM_WAYS-1:0]      ic_tag_req;
-    logic                        ic_tag_write;
-    // logic [IC_INDEX_W-1:0]       ic_tag_addr;
-    // logic [TagSizeECC-1:0]       ic_tag_wdata;
-    // logic [IC_NUM_WAYS-1:0]      ic_data_req;
-    logic                        ic_data_write;
-    // logic [IC_INDEX_W-1:0]       ic_data_addr;
-    // logic [LineSizeECC-1:0]      ic_data_wdata;
-    logic                        ic_scr_key_req;
-    logic                        irq_pending;
-    crash_dump_t                 crash_dump;
-    logic                        double_fault_seen;
-    ibex_mubi_t                  core_busy;
-    // cap_t                        rf_wcap_wb;
-    } core_outputs_t;
+  // --- Signals to compare --- //
+  // This structure contains the signals to compare between both cores.
+  // It covers the essential signals to/from Instruction Memory (IM), Register File (RF), Load-Store Unit (LSU) and Control & Status Registers (CSR).
+  typedef struct packed {
+     // TODO:
+    // To/from Instr. Mem.
+    // To/from LSU 
+    // To/from CSR 
+   
+    // To/from RF
+    logic [4:0]           raddr_a_i;
+    logic [DataWidth-1:0] rdata_a_o;
+    logic [CapWidth-1:0]  rcap_a_o;
+    logic [4:0]           raddr_b_i;
+    logic [DataWidth-1:0] rdata_b_o;
+    logic [CapWidth-1:0]  rcap_b_o;
+    logic [4:0]           waddr_a_i;
+    logic [DataWidth-1:0] wdata_a_i;
+    logic [CapWidth-1:0]  wcap_a_i;
+    logic                 we_a_i;
+  } core_signals_t;
 
-    core_outputs_t outputs_i, outputs_delayed_i; // core's outputs and the delayed outputs
-    core_outputs_t ext_outputs_i; // external core's outputs
+  core_signals_t this_core_signals;
+  assign this_core_signals.raddr_a_i    = raddr_a_i;
+  assign this_core_signals.rdata_a_o    = rdata_a_o;
+  assign this_core_signals.rcap_a_o     = rcap_a_o;
+  assign this_core_signals.raddr_b_i    = raddr_b_i;
+  assign this_core_signals.rdata_b_o    = rdata_b_o;
+  assign this_core_signals.rcap_b_o     = rcap_b_o;
+  assign this_core_signals.waddr_a_i    = waddr_a_i;
+  assign this_core_signals.wdata_a_i    = wdata_a_i;
+  assign this_core_signals.wcap_a_i     = wcap_a_i;
+  assign this_core_signals.we_a_i       = we_a_i;
 
-    // Assign core outputs to the structure
-    assign outputs_i.instr_req           = instr_req_i;
-    assign outputs_i.instr_addr          = instr_addr_i;
-    assign outputs_i.data_req            = data_req_i;
-    assign outputs_i.data_we             = data_we_i;
-    assign outputs_i.data_be             = data_be_i;
-    assign outputs_i.data_addr           = data_addr_i;
-    assign outputs_i.data_wdata          = data_wdata_i;
-    assign outputs_i.data_tag            = data_tag_i;
-    assign outputs_i.rf_raddr_a          = rf_raddr_a_i;
-    assign outputs_i.rf_raddr_b          = rf_raddr_b_i;
-    assign outputs_i.rf_waddr_wb         = rf_waddr_wb_i;
-    assign outputs_i.rf_we_wb            = rf_we_wb_i;
-    // assign outputs_i.rf_wdata_wb         = rf_wdata_wb_i;
-    // assign outputs_i.ic_tag_req          = ic_tag_req_i;
-    assign outputs_i.ic_tag_write        = ic_tag_write_i;
-    // assign outputs_i.ic_tag_addr         = ic_tag_addr_i;
-    // assign outputs_i.ic_tag_wdata        = ic_tag_wdata_i;
-    // assign outputs_i.ic_data_req         = ic_data_req_i;
-    assign outputs_i.ic_data_write       = ic_data_write_i;
-    // assign outputs_i.ic_data_addr        = ic_data_addr_i;
-    // assign outputs_i.ic_data_wdata       = ic_data_wdata_i;
-    assign outputs_i.ic_scr_key_req      = ic_scr_key_req_i;
-    assign outputs_i.irq_pending         = irq_pending_i;
-    assign outputs_i.crash_dump          = crash_dump_i;
-    assign outputs_i.double_fault_seen   = double_fault_seen_i;
-    assign outputs_i.core_busy           = core_busy_i;
-    // assign outputs_i.rf_wcap_wb          = rf_wcap_wb_i;
+  core_signals_t ext_core_signals;
+  assign ext_core_signals.raddr_a_i    = ext_raddr_a_i;
+  assign ext_core_signals.rdata_a_o    = ext_rdata_a_o;
+  assign ext_core_signals.rcap_a_o     = ext_rcap_a_o;
+  assign ext_core_signals.raddr_b_i    = ext_raddr_b_i;
+  assign ext_core_signals.rdata_b_o    = ext_rdata_b_o;
+  assign ext_core_signals.rcap_b_o     = ext_rcap_b_o;
+  assign ext_core_signals.waddr_a_i    = ext_waddr_a_i;
+  assign ext_core_signals.wdata_a_i    = ext_wdata_a_i;
+  assign ext_core_signals.wcap_a_i     = ext_wcap_a_i;
+  assign ext_core_signals.we_a_i       = ext_we_a_i;
 
-    // Assign external core outputs to the structure
-    assign ext_outputs_i.instr_req           = ext_instr_req_i;
-    assign ext_outputs_i.instr_addr          = ext_instr_addr_i;
-    assign ext_outputs_i.data_req            = ext_data_req_i;
-    assign ext_outputs_i.data_we             = ext_data_we_i;
-    assign ext_outputs_i.data_be             = ext_data_be_i;
-    assign ext_outputs_i.data_addr           = ext_data_addr_i;
-    assign ext_outputs_i.data_wdata          = ext_data_wdata_i;
-    assign ext_outputs_i.data_tag            = ext_data_tag_i;
-    assign ext_outputs_i.rf_raddr_a          = ext_rf_raddr_a_i;
-    assign ext_outputs_i.rf_raddr_b          = ext_rf_raddr_b_i;
-    assign ext_outputs_i.rf_waddr_wb         = ext_rf_waddr_wb_i;
-    assign ext_outputs_i.rf_we_wb            = ext_rf_we_wb_i;
-    // assign ext_outputs_i.rf_wdata_wb         = ext_rf_wdata_wb_i;
-    // assign ext_outputs_i.ic_tag_req          = ext_ic_tag_req_i;
-    assign ext_outputs_i.ic_tag_write        = ext_ic_tag_write_i;
-    // assign ext_outputs_i.ic_tag_addr         = ext_ic_tag_addr_i;
-    // assign ext_outputs_i.ic_tag_wdata        = ext_ic_tag_wdata_i;
-    // assign ext_outputs_i.ic_data_req         = ext_ic_data_req_i;
-    assign ext_outputs_i.ic_data_write       = ext_ic_data_write_i;
-    // assign ext_outputs_i.ic_data_addr        = ext_ic_data_addr_i;
-    // assign ext_outputs_i.ic_data_wdata       = ext_ic_data_wdata_i;
-    assign ext_outputs_i.ic_scr_key_req      = ext_ic_scr_key_req_i;
-    assign ext_outputs_i.irq_pending         = ext_irq_pending_i;
-    assign ext_outputs_i.crash_dump          = ext_crash_dump_i;
-    assign ext_outputs_i.double_fault_seen   = ext_double_fault_seen_i;
-    assign ext_outputs_i.core_busy           = ext_core_busy_i;
-    // assign ext_outputs_i.rf_wcap_wb          = ext_rf_wcap_wb_i;
-
-    core_outputs_t [7:0] outputs_fifo;
-    
-    // --- Manage FIFO --- //
-
-
-
-    // --- Delay MAIN core outputs --- //
-    // If the core mode is Main, then its outputs need to be delayed to synchronize
-    // for the latter output mismatch detection.
-
-    always_comb begin
-        if(csr_lockstep_i.core_mode == 2'b01) begin
-          case(csr_lockstep_i.lockstep_delay)
-            3'b000: outputs_delayed_i = outputs_fifo [7];
-            3'b001: outputs_delayed_i = outputs_fifo [6];
-            3'b010: outputs_delayed_i = outputs_fifo [5];
-            3'b011: outputs_delayed_i = outputs_fifo [4];
-            3'b100: outputs_delayed_i = outputs_fifo [3];
-            3'b101: outputs_delayed_i = outputs_fifo [2];
-            3'b110: outputs_delayed_i = outputs_fifo [1];
-            3'b111: outputs_delayed_i = outputs_fifo [0];
-          endcase 
-        end else begin
-          // Bypass the fifo 
-          outputs_delayed_i = outputs_fifo [7];
-        end
-      end
-
-    // Move the FIFO. Fifo[i] becomes fifo [i+1]. Fifo[7] always takes the fresh input
-    assign outputs_fifo [7] = outputs_i;
-    for (genvar i = 0; i < 7; i++) begin : g_instr_req_int_fifo
-      always_ff @(posedge clk_i or negedge rst_ni) begin
-        if(!rst_ni) begin
-          outputs_fifo[i] <= 'b0;
-        end else begin
-            outputs_fifo[i] <= outputs_fifo[i+1];
-        end
-      end
-    end
-    // --- Assess output mismatch --- //
-    // Combinational logic for the outputs mismatch.
-    // As soon as, either the core or the external core's outputs change,
-    // the output mismatch line is evaluated.
-
-    logic outputs_mismatch;
-    assign outputs_mismatch = (ext_outputs_i != outputs_delayed_i);
-    
-    
-    // --- Trigger a core rollback --- //
-    //
-    // A core rollback can only be triggered if rb_en of the csr_lockstep_i is asserted.
-    // To trigger a core rollback, the core's mode must also be accounted for :
-    //
-    // -> Split :
-    // trigger only a rb if any of the external rollback triggers are asserted.
-    //
-    // -> Main :
-    // trigger a rb if outputs mismatch and the mismatch counter is below the csr_lockstep.mismatch_cnt.
-    // trigger a rb if any of the external rollback triggers are asserted.
-    //
-    // -> Shadow :
-    // trigger only a rb if any of the external rollback triggers are asserted.
-
-    always_ff @(posedge clk_i or negedge rst_ni) begin
-        if(!rst_ni) begin
+  // --- Committing instruction --- //
+  // If the outputs of both cores are equal, the instruction can be committed.
+  // Committing the instruction will enable the reading/writing of memory (be it RF, main memory or CSR).
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+      if(!rst_ni) begin
+          rb_committed_o <= 1'b0;
           core_rb_trig_o <= 1'b0;
-          end
-        else begin
-          if(csr_lockstep_i.rb_en == 1'b1) begin
-            if(|ext_rb_trig_i == 1'b1) begin
-              core_rb_trig_o <= 1'b1;
-            end else if(csr_lockstep_i.core_mode == 2'b01) begin
-              if(mismatch_counter_local < csr_lockstep_i.mismatch_cnt) begin
-                if(outputs_mismatch == 1'b1) begin
-                  core_rb_trig_o <= 1'b1;
-
-                end else begin 
-                  core_rb_trig_o <= 1'b0;
-                end
-              end else begin
-                // don't rollback, rather trigger the alarms
-                core_rb_trig_o <= 1'b0;
-              end
-            end else begin
-              core_rb_trig_o <= 1'b0;
-            end
-          end
+          mismatch_cnt_o <= 0;
         end
+      else begin
+        rb_committed_o <= (this_core_signals == ext_core_signals);
+        core_rb_trig_o <= ~(this_core_signals == ext_core_signals);
+        mismatch_cnt_o <= 0;
       end
+  end
+
+  // core_outputs_t [7:0] outputs_fifo;
     
-    // --- Output mismatch counter value --- //
-    // If there are output mismatches, the mismatch counter value is outputted.
-    // This is helpful for tracing errors and almost necessary for ASIL-D safety goals.
-    assign mismatch_cnt_o = outputs_mismatch ? mismatch_counter_local : 'b0;
+  // // --- Manage FIFO --- //
+
+
+
+  //   // --- Delay MAIN core outputs --- //
+  //   // If the core mode is Main, then its outputs need to be delayed to synchronize
+  //   // for the latter output mismatch detection.
+
+  //   always_comb begin
+  //       if(csr_lockstep_i.core_mode == 2'b01) begin
+  //         case(csr_lockstep_i.lockstep_delay)
+  //           3'b000: outputs_delayed_i = outputs_fifo [7];
+  //           3'b001: outputs_delayed_i = outputs_fifo [6];
+  //           3'b010: outputs_delayed_i = outputs_fifo [5];
+  //           3'b011: outputs_delayed_i = outputs_fifo [4];
+  //           3'b100: outputs_delayed_i = outputs_fifo [3];
+  //           3'b101: outputs_delayed_i = outputs_fifo [2];
+  //           3'b110: outputs_delayed_i = outputs_fifo [1];
+  //           3'b111: outputs_delayed_i = outputs_fifo [0];
+  //         endcase 
+  //       end else begin
+  //         // Bypass the fifo 
+  //         outputs_delayed_i = outputs_fifo [7];
+  //       end
+  //     end
+
+  //   // Move the FIFO. Fifo[i] becomes fifo [i+1]. Fifo[7] always takes the fresh input
+  //   assign outputs_fifo [7] = outputs_i;
+  //   for (genvar i = 0; i < 7; i++) begin : g_instr_req_int_fifo
+  //     always_ff @(posedge clk_i or negedge rst_ni) begin
+  //       if(!rst_ni) begin
+  //         outputs_fifo[i] <= 'b0;
+  //       end else begin
+  //           outputs_fifo[i] <= outputs_fifo[i+1];
+  //       end
+  //     end
+  //   end
+  //   // --- Assess output mismatch --- //
+  //   // Combinational logic for the outputs mismatch.
+  //   // As soon as, either the core or the external core's outputs change,
+  //   // the output mismatch line is evaluated.
+
+  //   logic outputs_mismatch;
+  //   assign outputs_mismatch = (ext_outputs_i != outputs_delayed_i);
+    
+    
+  //   // --- Trigger a core rollback --- //
+  //   //
+  //   // A core rollback can only be triggered if rb_en of the csr_lockstep_i is asserted.
+  //   // To trigger a core rollback, the core's mode must also be accounted for :
+  //   //
+  //   // -> Split :
+  //   // trigger only a rb if any of the external rollback triggers are asserted.
+  //   //
+  //   // -> Main :
+  //   // trigger a rb if outputs mismatch and the mismatch counter is below the csr_lockstep.mismatch_cnt.
+  //   // trigger a rb if any of the external rollback triggers are asserted.
+  //   //
+  //   // -> Shadow :
+  //   // trigger only a rb if any of the external rollback triggers are asserted.
+
+  //   always_ff @(posedge clk_i or negedge rst_ni) begin
+  //       if(!rst_ni) begin
+  //         core_rb_trig_o <= 1'b0;
+  //         end
+  //       else begin
+  //         if(csr_lockstep_i.rb_en == 1'b1) begin
+  //           if(|ext_rb_trig_i == 1'b1) begin
+  //             core_rb_trig_o <= 1'b1;
+  //           end else if(csr_lockstep_i.core_mode == 2'b01) begin
+  //             if(mismatch_counter_local < csr_lockstep_i.mismatch_cnt) begin
+  //               if(outputs_mismatch == 1'b1) begin
+  //                 core_rb_trig_o <= 1'b1;
+
+  //               end else begin 
+  //                 core_rb_trig_o <= 1'b0;
+  //               end
+  //             end else begin
+  //               // don't rollback, rather trigger the alarms
+  //               core_rb_trig_o <= 1'b0;
+  //             end
+  //           end else begin
+  //             core_rb_trig_o <= 1'b0;
+  //           end
+  //         end
+  //       end
+  //     end
+    
+  //   // --- Output mismatch counter value --- //
+  //   // If there are output mismatches, the mismatch counter value is outputted.
+  //   // This is helpful for tracing errors and almost necessary for ASIL-D safety goals.
+  //   assign mismatch_cnt_o = outputs_mismatch ? mismatch_counter_local : 'b0;
     
 
-    // --- Update mismatch counter --- //
-    // The mismatch counter is active only if the core mode is main.
-    // It synchronizes the counting of how many mismatches there are for a given instruction.
-    logic [MismatchCounterLen-1:0] mismatch_counter_local;
+  //   // --- Update mismatch counter --- //
+  //   // The mismatch counter is active only if the core mode is main.
+  //   // It synchronizes the counting of how many mismatches there are for a given instruction.
+  //   logic [MismatchCounterLen-1:0] mismatch_counter_local;
 
-    always_ff @(posedge clk_i or negedge rst_ni) begin
-        if(!rst_ni) begin
-           mismatch_counter_local <= 0;
-          end
-        else begin
-          if(csr_lockstep_i.core_mode == 2'b01) begin
-            if(outputs_mismatch == 1'b1 & mismatch_counter_local < csr_lockstep_i.mismatch_cnt) begin
-              mismatch_counter_local <= mismatch_counter_local + 1;
-            end else begin
-              mismatch_counter_local <= mismatch_counter_local;
-            end
-          end else begin
-            mismatch_counter_local <= 'b0;
-          end
-        end
-    end
+  //   always_ff @(posedge clk_i or negedge rst_ni) begin
+  //       if(!rst_ni) begin
+  //          mismatch_counter_local <= 0;
+  //         end
+  //       else begin
+  //         if(csr_lockstep_i.core_mode == 2'b01) begin
+  //           if(outputs_mismatch == 1'b1 & mismatch_counter_local < csr_lockstep_i.mismatch_cnt) begin
+  //             mismatch_counter_local <= mismatch_counter_local + 1;
+  //           end else begin
+  //             mismatch_counter_local <= mismatch_counter_local;
+  //           end
+  //         end else begin
+  //           mismatch_counter_local <= 'b0;
+  //         end
+  //       end
+  //   end
+  
+
 endmodule
