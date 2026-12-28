@@ -38,7 +38,11 @@ module ibex_prefetch_buffer #(
   input  logic        instr_rvalid_i,
 
   // Prefetch Buffer Status
-  output logic        busy_o
+  output logic        busy_o,
+
+  // CUSTOM
+  input logic core_rb_trig_i
+
 );
 
   localparam int unsigned NUM_REQS  = 2;
@@ -75,7 +79,9 @@ module ibex_prefetch_buffer #(
   // A branch will invalidate any previously fetched instructions.
   // Note that the FENCE.I instruction relies on this flushing behaviour on branch. If it is
   // altered the FENCE.I implementation may require changes.
-  assign fifo_clear = branch_i;
+
+  // CUSTOM: A core rollback will also invalidate any previously fetched instructions !
+  assign fifo_clear = branch_i | core_rb_trig_i; 
 
   // Reversed version of rdata_outstanding_q which can be overlaid with fifo fill state
   for (genvar i = 0; i < NUM_REQS; i++) begin : gen_rd_rev
@@ -116,7 +122,9 @@ module ibex_prefetch_buffer #(
   //////////////
 
   // Make a new request any time there is space in the FIFO, and space in the request queue
-  assign valid_new_req = req_i & (fifo_ready | branch_i) &
+
+  // CUSTOM and any time the core rollback is triggered
+  assign valid_new_req = req_i & (fifo_ready | branch_i | core_rb_trig_i) &
                          ~rdata_outstanding_q[NUM_REQS-1];
 
   assign valid_req =  valid_req_q | valid_new_req;
@@ -171,9 +179,16 @@ module ibex_prefetch_buffer #(
   // Update on a branch or as soon as a request is issued
   assign fetch_addr_en = branch_i | (valid_new_req & ~valid_req_q);
 
-  assign fetch_addr_d = (branch_i ? addr_i : {fetch_addr_q[31:2], 2'b00}) +
-                        // Current address + 4
-                        {{29{1'b0}},(valid_new_req & ~valid_req_q),2'b00};
+  // CUSTOM: A core rollback will write the same PC into the fetch address for a fresh fetch.
+  always_comb begin
+    if(branch_i == 1'b1) fetch_addr_d = addr_i + {{29{1'b0}},(valid_new_req & ~valid_req_q),2'b00}; 
+    else if(core_rb_trig_i == 1'b1) fetch_addr_d = fetch_addr_q; // CURRENT ADDRESS
+    else fetch_addr_d = {fetch_addr_q[31:2], 2'b00} + {{29{1'b0}},(valid_new_req & ~valid_req_q),2'b00}; // CURRENT ADDRESS + 4
+  end
+
+  // assign fetch_addr_d = (branch_i ? addr_i : {fetch_addr_q[31:2], 2'b00}) +
+  //                       // Current address + 4
+  //                       {{29{1'b0}},(valid_new_req & ~valid_req_q),2'b00};
 
   if (ResetAll) begin : g_fetch_addr_ra
     always_ff @(posedge clk_i or negedge rst_ni) begin
