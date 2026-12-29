@@ -107,7 +107,10 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
   output cheriot_adder_a_sel_e   cheriot_adder_a_sel_o,
   output cheriot_adder_b_sel_e   cheriot_adder_b_sel_o,
   output cheriot_setaddr_sel_e   cheriot_setaddr_sel_o,
-  output cheriot_setbounds_sel_e cheriot_setbounds_sel_o
+  output cheriot_setbounds_sel_e cheriot_setbounds_sel_o,
+
+  // CUSTOM rollback stage
+  input logic rb_committed_i
 );
 
   import ibex_pkg::*;
@@ -117,7 +120,9 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
   logic        illegal_insn;
   logic        illegal_reg_16;
   logic        csr_illegal;
-  logic        rf_we, rf_we_temp; // CUSTOM 
+  
+  logic        rf_we, rf_we_temp; // CUSTOM
+  assign rf_we = rf_we_temp && rb_committed_i;
 
   logic [31:0] instr;
   logic [31:0] instr_alu;

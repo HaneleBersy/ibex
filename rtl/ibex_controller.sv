@@ -132,7 +132,10 @@ module ibex_controller import ibex_pkg::*; #(
   input  logic  [11:0]          cheriot_ex_err_info_i,
   input  logic  [15:0]          cheriot_wb_err_info_i,
   input  logic                  cheriot_branch_req_i,
-  input  logic [31:0]           cheriot_branch_target_i
+  input  logic [31:0]           cheriot_branch_target_i,
+
+  // CUSTOM
+  input  logic                  core_rb_trig_i
 );
 
   ctrl_fsm_e ctrl_fsm_cs, ctrl_fsm_ns;
@@ -664,6 +667,11 @@ module ibex_controller import ibex_pkg::*; #(
         // which helps timing.
         pc_mux_o = PC_JUMP;
 
+        // CUSTOM In case of a core rollback, change to ROLLBACK
+        // in order to repeat execution of the instruction.
+        // if (core_rb_trig_i == 1'b1) begin
+        //       ctrl_fsm_ns = ROLLBACK;
+        // end
 
         // Get ready for special instructions, exceptions, pipeline flushes
         if (special_req) begin
@@ -726,6 +734,20 @@ module ibex_controller import ibex_pkg::*; #(
         end
 
       end // DECODE
+
+       
+      // ROLLBACK: begin // CUSTOM
+        
+      //   // Halt the IF for one clock cycle
+      //   instr_req_o   = 1'b0;
+      //   halt_if       = 1'b1;
+      //   flush_id      = 1'b1;
+
+      //   // execute the command twice
+      //   ctrl_fsm_ns = DECODE;
+
+      // end // ROLLBACK
+
 
       IRQ_TAKEN: begin
         pc_mux_o     = PC_EXC;

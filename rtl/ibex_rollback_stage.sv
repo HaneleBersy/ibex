@@ -123,56 +123,163 @@ module ibex_rollback_stage import ibex_pkg::*;
   assign mismatch_cnt_o = '0;
   assign core_rb_trig_o = '0;
 
-  // --- Stalling ID/EX stage --- //
-  // When a new instruction has arrived in the ID/EX stage and as long as this same
-  // instruction has not been validated by the rollback stage, the ID/EX stage is stalled.
 
-  logic id_ex_stall_start_d, id_ex_stall_start_q;
-  
-  // Only whn a new instruction arrives, can I update the stall signal
+  // --- Rollback FSM --- //
+  typedef enum logic [1:0] {
+    START,
+    STALL_ID,
+    HANDLE_RB,
+    FREE_ID
+  } rb_state_e;
+
+  logic id_ex_stall, restart_counter;
+  rb_state_e current_state, next_state;
+
+  // Combinational logic block
+  always_comb begin
+      // Default assignment prevents latches
+      next_state = current_state;
+      id_ex_stall = 1'b0;
+
+      case (current_state)
+          START: if (new_instr_i) begin
+            next_state = STALL_ID;
+            id_ex_stall = 1'b1;
+          end                   
+          STALL_ID: begin
+            id_ex_stall = 1'b1;
+            if (counter == 10) begin
+              next_state = HANDLE_RB;
+            end
+          end
+          HANDLE_RB: begin 
+            next_state = FREE_ID;
+          end
+          FREE_ID: if(new_instr_i) begin
+              next_state = STALL_ID;
+              id_ex_stall = 1'b1;
+          end
+          default: begin
+            next_state = START;
+          end
+      endcase
+  end
+
+  // Sequential logic block for state storage
   always_ff @(posedge clk_i or negedge rst_ni) begin
-    if(!rst_ni) begin
-        id_ex_stall_start_q <= 1'b0;
+      if (!rst_ni) current_state <= START;  // Asynchronous reset to known state
+      else        current_state <= next_state;
+  end
+
+  // Combinational output logic (Moore machine)
+  always_comb begin
+      // Default outputs
+      restart_counter = 1'b0;
+
+      case (current_state)
+          START: begin
+                restart_counter = 1'b0;
+              end
+          STALL_ID: begin
+                restart_counter = 1'b1;
+              end
+          HANDLE_RB: begin
+                restart_counter = 1'b0;
+              end
+          FREE_ID: begin
+                restart_counter = 1'b0;
+              end
+          default: begin
+               restart_counter = 1'b0;
+              end
+      endcase
+  end 
+ 
+  int unsigned counter;
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+     if(!rst_ni) begin
+        counter <= 0;
       end
     else begin
-      id_ex_stall_start_q <= id_ex_stall_start_d;
-    end
-  end
-
-  always_comb begin
-    // Start stalling ID/EX as soon as a new instr arrives
-    if(new_instr_i && ~id_ex_stall_start_q) begin
-      id_ex_stall_start_d = 1'b1;
-    end else if(id_ex_stall_stop) begin
-      id_ex_stall_start_d = 1'b0;
-    end else begin
-      id_ex_stall_start_d = id_ex_stall_start_d;
-    end
-  end
-
-  assign rb_committed_o = ~id_ex_stall_start_q;
-
-  // --- Committing (or not) an instruction --- //
-  // If the ID/EX stage is stalled, its time to compare the results of both cores.
-  // Are the results equal ?
-  // Yes : stop stalling.
-  // No : continue stalling.
-
-  logic id_ex_stall_stop;
-  always_comb begin
-    // Default values
-    id_ex_stall_stop = 1'b0;
-
-    // Stop stalling the ID/EX stage if the outputs of both cores
-    // are equal.
-    if(id_ex_stall_start_q) begin
-      if(this_core_signals == ext_core_signals) begin
-        id_ex_stall_stop = 1'b1; 
-      end else begin
-        id_ex_stall_stop = 1'b0;
+      if(restart_counter) begin
+        counter <= counter + 1;
+      end else begin 
+        counter <= 0;
       end
     end
   end
+
+  assign rb_committed_o = ~id_ex_stall;
+
+
+  // // --- Stalling ID/EX stage --- //
+  // // When a new instruction has arrived in the ID/EX stage and as long as this same
+  // // instruction has not been validated by the rollback stage, the ID/EX stage is stalled.
+
+  // logic id_ex_stall_start_d, id_ex_stall_start_q;
+  
+  // // Only when a new instruction arrives, can I update the stall signal
+  // always_ff @(posedge clk_i or negedge rst_ni) begin
+  //   if(!rst_ni) begin
+  //       id_ex_stall_start_q <= 1'b0;
+  //     end
+  //   else begin
+  //     id_ex_stall_start_q <= id_ex_stall_start_d;
+  //   end
+  // end
+
+  // always_comb begin
+  //   // Start stalling ID/EX as soon as a new instr arrives
+  //   if(new_instr_i && ~id_ex_stall_start_q) begin
+  //     id_ex_stall_start_d = 1'b1;
+  //   end else if(id_ex_stall_stop) begin
+  //     id_ex_stall_start_d = 1'b0;
+  //   end else begin
+  //     id_ex_stall_start_d = id_ex_stall_start_d;
+  //   end
+  // end
+
+
+  // // --- Committing (or not) an instruction --- //
+  // // If the ID/EX stage is stalled, its time to compare the results of both cores.
+  // // Are the results equal ?
+  // // Yes : stop stalling.
+  // // No : continue stalling.
+
+  // logic id_ex_stall_stop;
+
+  // // Stall each instruction decode for extra cycles
+  // int unsigned i, j;
+  // always_ff @(posedge clk_i or negedge rst_ni) begin
+  //    if(!rst_ni) begin
+  //       i <= 0;
+  //     end
+  //   else begin
+  //     if(i < 3) begin
+  //       i <= i + 1;
+  //     end else if(i >= 3 && i < 4) begin
+  //       i <= i + 1;
+  //     end else begin 
+  //       i <= 0;
+  //     end
+  //   end
+  // end
+  // always_comb begin
+  //   // Default values
+  //   id_ex_stall_stop = 1'b0;
+  //   // Stop stalling the ID/EX stage if the outputs of both cores
+  //   // are equal.
+  //   if(id_ex_stall_start_q) begin
+  //     if(i >= 3) begin
+  //       id_ex_stall_stop = 1'b1;
+
+  //     // if(this_core_signals == ext_core_signals) begin
+  //     //   id_ex_stall_stop = 1'b1; 
+  //     end else begin
+  //       id_ex_stall_stop = 1'b0;
+  //     end
+  //   end
+  // end
 
 
   // core_outputs_t [7:0] outputs_fifo;

@@ -270,7 +270,8 @@ package ibex_pkg;
     FLUSH,
     IRQ_TAKEN,
     DBG_TAKEN_IF,
-    DBG_TAKEN_ID
+    DBG_TAKEN_ID,
+    ROLLBACK
   } ctrl_fsm_e;
 
   //////////////

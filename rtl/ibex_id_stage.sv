@@ -74,6 +74,8 @@ module ibex_id_stage import ibex_cheriot_pkg::*; #(
   // Stalls
   input  logic                      ex_valid_i,       // EX stage has valid output
   input  logic                      lsu_resp_valid_i, // LSU has valid output, or is done
+  input  logic                      rb_committed_i, // CUSTOM: RB stage has committed the instruction 
+
   // ALU
   output ibex_pkg::alu_op_e         alu_operator_ex_o,
   output logic [31:0]               alu_operand_a_ex_o,
@@ -264,6 +266,11 @@ module ibex_id_stage import ibex_cheriot_pkg::*; #(
   logic        stall_jump;
   logic        stall_id;
   logic        stall_wb;
+  
+  // CUSTOM: stall signal from the rollback stage.
+  // As long as the instruction is not committed, DON'T decode & execute the next.
+  logic        stall_rb; 
+  
   logic        flush_id;
   logic        multicycle_done;
 
@@ -566,7 +573,10 @@ module ibex_id_stage import ibex_cheriot_pkg::*; #(
     .cheriot_adder_a_sel_o    (cheriot_adder_a_sel_o),
     .cheriot_adder_b_sel_o    (cheriot_adder_b_sel_o),
     .cheriot_setaddr_sel_o    (cheriot_setaddr_sel_o),
-    .cheriot_setbounds_sel_o  (cheriot_setbounds_sel_o)
+    .cheriot_setbounds_sel_o  (cheriot_setbounds_sel_o),
+
+    // CUSTOM 
+    .rb_committed_i(rb_committed_i)
   );
 
   assign instr_is_rv32lsu_id_o = lsu_req_dec;
@@ -720,7 +730,10 @@ module ibex_id_stage import ibex_cheriot_pkg::*; #(
     .cheriot_wb_err_i        (cheriot_wb_err_i),
     .cheriot_wb_err_info_i   (cheriot_wb_err_info_i),
     .cheriot_branch_req_i    (cheriot_branch_req_i),
-    .cheriot_branch_target_i (cheriot_branch_target_i)
+    .cheriot_branch_target_i (cheriot_branch_target_i),
+
+    // CUSTOM
+    .core_rb_trig_i(1'b1)
   );
 
   assign multdiv_en_dec   = mult_en_dec | div_en_dec;
@@ -967,18 +980,26 @@ module ibex_id_stage import ibex_cheriot_pkg::*; #(
   assign multdiv_ready_id_o = ready_wb_i;
 
   `ASSERT(StallIDIfMulticycle, (id_fsm_q == FIRST_CYCLE) & (id_fsm_d == MULTI_CYCLE) |-> stall_id)
-
-
+    
   // Stall ID/EX stage for reason that relates to instruction in ID/EX, update assertion below if
   // modifying this.
-  assign stall_id = stall_ld_hz | stall_mem | stall_multdiv | stall_jump | stall_branch;
+
+  // CUSTOM: I added the stall_rb. No new instruction shall be ID & EX as long as the RB stage has not committed the instruction.
+  assign stall_id = stall_ld_hz | stall_mem | stall_multdiv | stall_jump | stall_branch | stall_rb;
 
   // Generally illegal instructions have no reason to stall, however they must still stall waiting
   // for outstanding memory requests so exceptions related to them take priority over the illegal
   // instruction exception.
-  `ASSERT(IllegalInsnStallMustBeMemStall, illegal_insn_o & stall_id |-> stall_mem &
-    ~(stall_ld_hz | stall_multdiv | stall_jump | stall_branch))
 
+  // CUSTOM: I added stall_rb.
+  `ASSERT(IllegalInsnStallMustBeMemStall, illegal_insn_o & stall_id |-> stall_mem &
+    ~(stall_ld_hz | stall_multdiv | stall_jump | stall_branch | stall_rb))
+
+
+  // CUSTOM: as long as the RB stage has not committed the instruction, stall the decode-stage.
+  // No new instruction shall be decoded & executed.
+  assign stall_rb = ~rb_committed_i;
+  
   assign instr_done = ~stall_id & ~flush_id & instr_executing;
 
   // Signal instruction in ID is in its first cycle. It can remain in its

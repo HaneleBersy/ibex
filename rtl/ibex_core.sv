@@ -190,7 +190,8 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   output ibex_mubi_t                   core_busy_o,
 
   // CUSTOM
-  input logic core_rb_trig_i
+  input logic [1:0]                    ext_rb_trig_i,
+  output logic                         core_rb_trig_o
   );
 
   localparam int unsigned PMPNumChan    = 3;
@@ -634,7 +635,7 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     .pcc_cap_i          (pcc_cap_r),
 
     // CUSTOM
-    .core_rb_trig_i(core_rb_trig_i),
+    .core_rb_trig_i(core_rb_trig_o),
     .csr_lockstep_i(csr_lockstep) 
   );
 
@@ -736,31 +737,9 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
       end
     end
 
-    // Move the FIFO. Fifo[i] becomes fifo [i+1]. Fifo[7] always takes the fresh input
+  // Move the FIFO. Fifo[i] becomes fifo [i+1]. Fifo[7] always takes the fresh input
   assign instr_req_int_fifo[7] = instr_req_int; 
  
-  // always_ff @(posedge clk_i or negedge rst_ni) begin
-  //   if (!rst_ni) begin
-  //     instr_req_int_delayed <= 1'b0;
-  //   end else begin
-  //     if(csr_lockstep.core_mode == 2'b10) begin
-  //       case(csr_lockstep.lockstep_delay)
-  //         3'b000: instr_req_int_delayed <= instr_req_int_fifo [7];
-  //         3'b001: instr_req_int_delayed <= instr_req_int_fifo [6];
-  //         3'b010: instr_req_int_delayed <= instr_req_int_fifo [5];
-  //         3'b011: instr_req_int_delayed <= instr_req_int_fifo [4];
-  //         3'b100: instr_req_int_delayed <= instr_req_int_fifo [3];
-  //         3'b101: instr_req_int_delayed <= instr_req_int_fifo [2];
-  //         3'b110: instr_req_int_delayed <= instr_req_int_fifo [1];
-  //         3'b111: instr_req_int_delayed <= instr_req_int_fifo [0];
-  //       endcase 
-  //     end else begin
-  //       // Bypass the fifo 
-  //       instr_req_int_delayed <= instr_req_int_fifo[7];
-  //     end
-  //   end
-  // end
-
   //////////////
   // ID stage //
   //////////////
@@ -803,7 +782,7 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     .instr_valid_clear_o   (instr_valid_clear),
     .id_in_ready_o         (id_in_ready),
     .instr_exec_i          (instr_exec),
-    .instr_req_o           (instr_req_int), // CUSTOM
+    .instr_req_o           (instr_req_int),
     .pc_set_o              (pc_set),
     .pc_mux_o              (pc_mux_id),
     .nt_branch_mispredict_o(nt_branch_mispredict),
@@ -824,6 +803,7 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     // Stalls
     .ex_valid_i      (ex_valid),
     .lsu_resp_valid_i(lsu_resp_valid),
+    .rb_committed_i(rb_committed),
 
     .alu_operator_ex_o (alu_operator_ex),
     .alu_operand_a_ex_o(alu_operand_a_ex),
@@ -1011,8 +991,8 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   );
 
   // CUSTOM Rollback stage
-  logic core_rb_trig_o;
   logic [3-1:0] mismatch_cnt_o;
+  logic rb_committed;
   ibex_rollback_stage #(
       .MismatchCounterLen(3),
       .MismatchCounterThreshold(2)
@@ -1020,65 +1000,32 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
       .clk_i(clk_i),
       .rst_ni(rst_ni),
 
-      .csr_lockstep_i(csr_lockstep),
-      
-      // core outputs
-      .instr_req_i(instr_req_o),
-      .instr_addr_i(instr_addr_o),
-      .data_req_i(data_req_o),
-      .data_we_i(data_we_o),
-      .data_be_i(data_be_o),
-      .data_addr_i(data_addr_o),
-      .data_wdata_i(data_wdata_o),
-      .data_tag_i(data_tag_o),
-      .rf_raddr_a_i(rf_raddr_a),
-      .rf_raddr_b_i(rf_raddr_b),
-      .rf_waddr_wb_i(rf_waddr_wb),
-      .rf_we_wb_i(rf_we_wb),
-      // .rf_wdata_wb_i(rf_wdata_wb),
-      // .ic_tag_req_i(ic_tag_req_o),
-      .ic_tag_write_i(ic_tag_write_o),
-      // .ic_tag_addr_i(ic_tag_addr_o),
-      // .ic_tag_wdata_i(ic_tag_wdata_o),
-      // .ic_data_req_i(ic_data_req_o),
-      .ic_data_write_i(ic_data_write_o),
-      // .ic_data_addr_i(ic_data_addr_o),
-      // .ic_data_wdata_i(ic_data_wdata_o),
-      .ic_scr_key_req_i(ic_scr_key_req_o),
-      .irq_pending_i(irq_pending_o),
-      .crash_dump_i(crash_dump_o),
-      .double_fault_seen_i(double_fault_seen_o),
-      .core_busy_i(core_busy_o),
-  // .rf_wcap_wb_i('b0),
+      .rb_committed_o(rb_committed),
+      .new_instr_i(instr_new_id),
 
-      // External core outputs
-      .ext_instr_req_i(~instr_req_o),
-      .ext_instr_addr_i(instr_addr_o),
-      .ext_data_req_i(data_req_o),
-      .ext_data_we_i(data_we_o),
-      .ext_data_be_i(data_be_o),
-      .ext_data_addr_i(data_addr_o),
-      .ext_data_wdata_i(data_wdata_o),
-      .ext_data_tag_i(data_tag_o),
-      .ext_rf_raddr_a_i(rf_raddr_a),
-      .ext_rf_raddr_b_i(rf_raddr_b),
-      .ext_rf_waddr_wb_i(rf_waddr_wb),
-      .ext_rf_we_wb_i(rf_we_wb),
-      // .ext_rf_wdata_wb_i(rf_wdata_wb),
-      // .ext_ic_tag_req_i(ic_tag_req_o),
-      .ext_ic_tag_write_i(ic_tag_write_o),
-      // .ext_ic_tag_addr_i(ic_tag_addr_o),
-      // .ext_ic_tag_wdata_i(ic_tag_wdata_o),
-      // .ext_ic_data_req_i(ic_data_req_o),
-      .ext_ic_data_write_i(ic_data_write_o),
-      // .ext_ic_data_addr_i(ic_data_addr_o),
-      // .ext_ic_data_wdata_i(ic_data_wdata_o),
-      .ext_ic_scr_key_req_i(ic_scr_key_req_o),
-      .ext_irq_pending_i(irq_pending_o),
-      .ext_crash_dump_i(crash_dump_o),
-      .ext_double_fault_seen_i(double_fault_seen_o),
-      .ext_core_busy_i(core_busy_o),
-      // .ext_rf_wcap_wb_i('b0),
+      .raddr_a_i(~rf_raddr_a),
+      .rdata_a_o(rf_rdata_a),
+      .rcap_a_o(rf_rcap_a),
+      .raddr_b_i(rf_raddr_b),
+      .rdata_b_o(rf_rdata_b),
+      .rcap_b_o(rf_rcap_b),
+      .waddr_a_i(rf_waddr_wb),
+      .wdata_a_i(rf_wdata_wb),
+      .wcap_a_i(rf_wcap_wb),
+      .we_a_i(rf_we_wb),
+
+      .ext_raddr_a_i(rf_raddr_a),
+      .ext_rdata_a_o(rf_rdata_a),
+      .ext_rcap_a_o(rf_rcap_a),
+      .ext_raddr_b_i(rf_raddr_b),
+      .ext_rdata_b_o(rf_rdata_b),
+      .ext_rcap_b_o(rf_rcap_b),
+      .ext_waddr_a_i(rf_waddr_wb),
+      .ext_wdata_a_i(rf_wdata_wb),
+      .ext_wcap_a_i(rf_wcap_wb),
+      .ext_we_a_i(rf_we_wb),
+
+      .csr_lockstep_i(csr_lockstep),
 
       .ext_rb_trig_i('b0),
       .core_rb_trig_o(core_rb_trig_o),
